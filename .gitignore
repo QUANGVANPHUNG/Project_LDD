@@ -19,3 +19,4 @@ tests/bin/
 # Log tam
 logs/tmp/
 *.swp
+vm/run.args
