@@ -95,7 +95,7 @@ static void tc03(void)
 	 * vong qua cuoi ring buffer nhieu lan. */
 	fill_pat(src, total, 7, 0);
 	while (rpos < total) {
-		size_t chunk = 997;
+		size_t chunk = 997, want = 1 + (rpos % 613);
 
 		if (chunk > total - wpos)
 			chunk = total - wpos;
@@ -104,7 +104,9 @@ static void tc03(void)
 			if (n > 0)
 				wpos += n;
 		}
-		n = read(r, dst + rpos, 1 + (rpos % 613));
+		if (want > total - rpos)
+			want = total - rpos;
+		n = read(r, dst + rpos, want);
 		if (n > 0)
 			rpos += n;
 		else if (!chunk)
