@@ -1,0 +1,21 @@
+# San pham bien dich kernel module
+*.o
+*.ko
+*.mod
+*.mod.c
+*.mod.o
+*.cmd
+.*.cmd
+*.symvers
+*.order
+.tmp_versions/
+.cache.mk
+*.a
+
+# Ban build cua cac bien the loi va chuong trinh test
+build/
+tests/bin/
+
+# Log tam
+logs/tmp/
+*.swp
