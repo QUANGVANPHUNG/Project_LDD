@@ -67,8 +67,7 @@ Dòng \texttt{loading out-of-tree module taints kernel} là thông báo bình th
 khi nạp module ngoài cây nguồn, dòng \texttt{used greatest stack depth} là
 thông tin của \texttt{CONFIG\_DEBUG\_STACK\_USAGE}, không phải cảnh báo.
 
-\textbf{Các lần chạy thất bại trước đó.} Có hai lần chạy trước lần cuối bị FAIL,
-em giữ log để đối chiếu:
+\textbf{Các lần chạy thất bại trước đó.} Trước lần chạy cuối có hai lần bị FAIL:
 \begin{itemize}[itemsep=0pt]
 \item Lần chạy thử đầu tiên (trên kernel 5.15 debug, chưa chuyển sang 7.0),
 TC03 bị \texttt{*** buffer overflow detected ***}. Lỗi nằm ở chương trình test:
