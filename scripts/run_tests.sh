@@ -133,6 +133,11 @@ tc00() {
 	echo "  OS       : $(. /etc/os-release; echo "$PRETTY_NAME")"
 	echo "  cmdline  : $(cat /proc/cmdline)"
 	check '[ "$n" -ge 2 ]' "may ao co $n CPU (khong kiem thu tren may mot CPU)"
+	# Kernel phai "sach" truoc khi nap sbpipe: neu luc boot da co canh bao thi
+	# lockdep tu tat va cac test ve khoa khong con y nghia.
+	check '! grep -qE "$BAD" "$LOGDIR/dmesg-boot.log"' "dmesg luc boot khong co canh bao (truoc khi nap sbpipe)"
+	check '[ "$(awk -F: "/debug_locks/{gsub(/ /,\"\",\$2); print \$2}" /proc/lockdep_stats)" = 1 ]' \
+		"lockdep dang hoat dong truoc khi test (debug_locks = 1)"
 	return $OK
 }
 

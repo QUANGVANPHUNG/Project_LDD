@@ -30,23 +30,24 @@ logs/                  log của các lần chạy test (bản chính và các b
 
 ## Nền tảng
 
-- Máy ảo QEMU x86-64 (`qemu-system-x86_64` 10.2, TCG, `-smp 4`, 2 GB RAM),
-  rootfs Ubuntu 24.04 tạo ở Lab 1.
-- Kernel 5.15.163-edu-dbg: cấu hình của Lab 1 cộng thêm `vm/debug.config`
-  (PROVE_LOCKING, DEBUG_ATOMIC_SLEEP, DEBUG_MUTEXES, DEBUG_SPINLOCK,
-  DETECT_HUNG_TASK, KASAN, KMEMLEAK).
-- Máy host: WSL2 Ubuntu, gcc 14.3.
-- Driver có kiểm tra phiên bản (`class_create`, `devnode`, `no_llseek`) nên cũng
-  build được trên kernel 6.x/7.x.
+- Máy ảo Ubuntu x86-64, **Linux 7.0** (`uname -r` = `7.0.14-edu-dbg`), chạy bằng
+  QEMU (`qemu-system-x86_64` 10.2, TCG đa luồng, `-smp 4`, 2 GB RAM), rootfs
+  Ubuntu 24.04 tạo ở Lab 1.
+- Kernel build từ linux-7.0.14 (kernel.org): cấu hình của Lab 1 cộng thêm
+  `vm/debug.config` (PROVE_LOCKING, DEBUG_ATOMIC_SLEEP, DEBUG_MUTEXES,
+  DEBUG_SPINLOCK, DETECT_HUNG_TASK, KASAN, KMEMLEAK).
+- Máy host: WSL2 Ubuntu 26.04, gcc 14.3.
+- Driver có kiểm tra phiên bản (`class_create`, `devnode`, `no_llseek`) nên vẫn
+  build được trên kernel 5.15 của các bài Lab.
 
 ## Build
 
 ```bash
-# 1. Kernel debug (một lần), từ cây nguồn 5.15.163 của Lab 1
-KSRC=~/linux-5.15.163 ./vm/build_kernel.sh
+# 1. Kernel debug (một lần): tải linux-7.0.14, lấy .config của Lab 1 làm gốc
+BASECONFIG=~/linux-5.15.163/.config ./vm/build_kernel.sh
 
 # 2. Module + chương trình test; mọi cảnh báo đều làm build thất bại
-KDIR=~/kbuild/linux-5.15.163-dbg ./scripts/build.sh
+KDIR=~/kbuild/linux-7.0.14-dbg ./scripts/build.sh
 ```
 
 Build riêng module cho kernel đang chạy (ví dụ máy ảo Ubuntu có sẵn header):
@@ -94,8 +95,10 @@ máy ảo, thư mục dự án được chia sẻ qua virtio-9p):
 
 Dùng để chứng minh bộ test phát hiện được lỗi thật (build bằng `BUG=...`):
 
-| BUG=      | Lỗi | Test phát hiện |
-|-----------|-----|----------------|
-| nolock    | bỏ mutex trong read()/write() | TC15/TC16: mất, trùng, hỏng bản ghi |
-| sleeplock | ngủ trên wait queue khi vẫn giữ mutex | TC04, TC05, TC07…: treo, quá thời gian |
-| spinsleep | gọi copy_to_user/copy_from_user khi giữ spinlock | dmesg: "BUG: sleeping function called from invalid context" |
+| BUG=      | Lỗi | Kết quả (Linux 7.0.14) | Test phát hiện |
+|-----------|-----|------------------------|----------------|
+| nolock    | bỏ mutex trong read()/write() | 17/19 | TC15, TC16: bản ghi bị đọc hai lần, hỏng, sai thứ tự; reader treo |
+| sleeplock | ngủ trên wait queue khi vẫn giữ mutex | 11/19 | TC04, 05, 07, 08, 10, 13, 15 treo; TC05, TC18: `INFO: task ... blocked` |
+| spinsleep | gọi copy_to_user/copy_from_user khi giữ spinlock | 15/19 | TC03, 10, 17, 18: `BUG: sleeping function called from invalid context` |
+
+Bản nộp (`build/release`): 19/19 PASS. Log của mọi lần chạy nằm trong `logs/`.

@@ -1,0 +1,382 @@
+\documentclass[12pt,a4paper]{article}
+\input{preamble}
+
+\begin{document}
+\input{cover}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\sect{I. Nền tảng}
+
+Em chọn phương án \textbf{máy ảo Ubuntu x86-64 chạy Linux 7.0}. Máy ảo được
+chạy bằng QEMU trong WSL2 trên máy cá nhân, dùng lại ổ đĩa \texttt{rootfs.img}
+(Ubuntu 24.04) đã tạo ở Lab~1. Kernel được build từ mã nguồn Linux 7.0.14 tải
+ở kernel.org, lấy cấu hình của Lab~1 làm gốc rồi bật thêm các tùy chọn debug
+khóa và bộ nhớ trong file \texttt{vm/debug.config}. Tài khoản của em trên WSL
+không có quyền dùng \texttt{/dev/kvm} nên QEMU chạy ở chế độ TCG với
+\texttt{thread=multi}: mỗi CPU ảo là một thread riêng của máy thật, vì vậy bốn
+CPU ảo vẫn chạy song song thật sự chứ không phải chia thời gian trên một CPU.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|p{3.4cm}|p{11.6cm}|}
+\hline
+\textbf{Thành phần} & \textbf{Giá trị} \\ \hline
+Máy thật & Windows 10, WSL2 Ubuntu 26.04, 4 CPU, gcc 14.3.0, QEMU 10.2.1 \\ \hline
+Máy ảo & \texttt{qemu-system-x86\_64 -machine q35 -accel tcg,thread=multi -cpu max -smp 4 -m 2048}, kernel khởi động với \texttt{no5lvl} (xem mục V.1) \\ \hline
+\texttt{uname -r} & \texttt{7.0.14-edu-dbg} (Linux 7.0.14, \texttt{PREEMPT(lazy)}) \\ \hline
+Số CPU (\texttt{nproc}) & 4 \\ \hline
+Userspace & Ubuntu 24.04 LTS, ổ đĩa mở với \texttt{-snapshot} nên mọi lần chạy đều bắt đầu từ cùng một trạng thái \\ \hline
+Tùy chọn debug & \texttt{PROVE\_LOCKING} (lockdep), \texttt{DEBUG\_ATOMIC\_SLEEP}, \texttt{DEBUG\_MUTEXES}, \texttt{DEBUG\_SPINLOCK}, \texttt{DETECT\_HUNG\_TASK} (20 s), \texttt{KASAN}, \texttt{DEBUG\_KMEMLEAK} \\ \hline
+\end{tabular}
+\caption{Nền tảng kiểm thử}
+\end{table}
+
+\textbf{Cách build và nạp.} Toàn bộ quy trình gói trong ba script. Module được
+build với \texttt{-Werror} và \texttt{W=1}, script build kiểm tra thêm log, hễ
+có chữ \texttt{warning} là báo lỗi.
+
+\begin{lstlisting}[style=shell]
+./vm/build_kernel.sh            # tai linux-7.0.14, cau hinh debug, build bzImage
+./scripts/build.sh              # build sbpipe.ko (ban nop + 3 ban loi) va chuong trinh test
+./vm/run_in_vm.sh release       # boot QEMU 4 CPU, chay scripts/run_tests.sh, tat may
+# trong may ao (root):
+insmod build/release/sbpipe.ko capacity=4096
+rmmod sbpipe
+\end{lstlisting}
+
+Khác với các bài Lab phải \texttt{ssh} vào máy ảo rồi gõ lệnh, ở đây em chia sẻ
+thư mục dự án vào máy ảo qua virtio-9p và khởi động kernel với
+\texttt{init=/bin/bash} chạy \texttt{vm/guest\_init.sh}. Script này gắn
+\texttt{/proc}, \texttt{/sys}, \texttt{debugfs}, chạy bộ test, ghi mã thoát ra
+file rồi tắt máy bằng \texttt{sysrq}. Nhờ vậy mỗi lần kiểm thử chỉ là một lệnh,
+chạy lại được nhiều lần và cho kết quả giống nhau.
+
+% =====================================================================
+\sect{II. Thiết kế}
+
+\subsect{1. Cấu trúc dữ liệu và bất biến}
+
+Từ \texttt{simplebuf} của Lab~5 (hai thiết bị, mỗi thiết bị một buffer 128 byte
+và \texttt{data\_size}), em đổi buffer thành ring buffer cấp phát động và thêm
+khóa, hàng đợi:
+
+\begin{lstlisting}[style=ccode]
+struct sbpipe_device {
+	struct cdev cdev;
+	dev_t devt;
+	size_t size;              /* = capacity, khong doi sau khi nap */
+	struct mutex lock;        /* bao ve tat ca cac truong ben duoi */
+	char *buf;                /* ring buffer, size byte (kvzalloc) */
+	size_t head;              /* vi tri se ghi byte tiep theo */
+	size_t tail;              /* vi tri cua byte cu nhat */
+	size_t count;             /* so byte dang co trong buffer */
+	unsigned int nreaders, nwriters;  /* so file dang mo de doc / ghi */
+	wait_queue_head_t readq;  /* reader cho du lieu */
+	wait_queue_head_t writeq; /* writer cho cho trong */
+};
+static struct sbpipe_device devices[2];   /* /dev/sbpipe0, /dev/sbpipe1 */
+\end{lstlisting}
+
+Em giữ riêng biến \texttt{count} thay vì suy ra từ \texttt{head} và
+\texttt{tail}, vì khi \texttt{head == tail} thì buffer có thể rỗng hoặc đầy,
+có \texttt{count} thì không cần bỏ trống một ô để phân biệt. Khi không có ai
+giữ \texttt{lock}, các bất biến sau luôn đúng:
+
+\begin{enumerate}[label=(B\arabic*),itemsep=0pt]
+\item $0 \le count \le size$, \quad $0 \le head,\ tail < size$;
+\item $head = (tail + count) \bmod size$, số chỗ trống là $size - count$;
+\item các byte ở vị trí $tail, tail+1, \dots, tail+count-1 \pmod{size}$ là dữ
+liệu chưa đọc, đúng thứ tự đã được ghi;
+\item $nwriters$ bằng số file đang mở có \texttt{FMODE\_WRITE}.
+\end{enumerate}
+
+\texttt{read()} chép tối đa $n=\min(len, count)$ byte bắt đầu từ \texttt{tail}
+thành hai đoạn (từ \texttt{tail} tới cuối mảng, rồi từ đầu mảng), sau đó mới
+tăng \texttt{tail} và giảm \texttt{count}. \texttt{write()} làm ngược lại ở
+\texttt{head}. Chỉ số chỉ được cập nhật sau khi cả hai lần chép thành công, nên
+khi \texttt{copy\_to\_user}/\texttt{copy\_from\_user} lỗi thì hàm trả về
+\texttt{-EFAULT} và (B1)--(B3) giữ nguyên, buffer không đổi (R9).
+
+Quy tắc ghi nguyên vẹn (R6): \texttt{write()} tính
+$need = len$ nếu $len \le 64$, ngược lại $need = 1$. Hàm chỉ ghi khi
+$size - count \ge need$, và khi đó số byte ghi là $\min(len, size-count)$.
+Như vậy một lần ghi $\le 64$ byte hoặc được ghi trọn trong một lần giữ khóa,
+hoặc chờ, không bao giờ bị ghi một phần hay xen với writer khác. Lần ghi lớn
+hơn 64 byte được phép ghi một phần và trả về số byte đã ghi (R4). Tham số
+\texttt{capacity} phải nằm trong khoảng 64 đến 1~MiB, ngoài khoảng này
+\texttt{insmod} trả về \texttt{-EINVAL} để lần ghi 64 byte luôn có thể thành
+công.
+
+\subsect{2. Sơ đồ trạng thái của một thiết bị}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  st/.style={draw, thick, rounded corners=4pt, align=center,
+             minimum width=2.9cm, minimum height=1.45cm, font=\small},
+  note/.style={font=\footnotesize, align=center},
+  tr/.style={->, thick, >={Stealth[length=2.2mm]}},
+  lab/.style={font=\footnotesize, align=center}]
+\node[st, fill=gray!12]  (eof)   at (0,0)    {\textbf{HẾT FILE}\\ $count = 0$\\ $nwriters = 0$};
+\node[st, fill=blue!8]   (empty) at (4.25,0) {\textbf{RỖNG}\\ $count = 0$\\ $nwriters > 0$};
+\node[st, fill=green!10] (data)  at (8.5,0)  {\textbf{CÓ DỮ LIỆU}\\ $0 < count < size$};
+\node[st, fill=red!8]    (full)  at (12.75,0){\textbf{ĐẦY}\\ $count = size$};
+
+\draw[tr] ($(eof.north)+(0,0.9)$) node[above, lab]{insmod} -- (eof.north);
+\draw[tr] (eof.30)   to[bend left=28] node[above, lab]{open() có\\ quyền ghi} (empty.150);
+\draw[tr] (empty.210) to[bend left=28] node[below, lab]{close() của\\ writer cuối} (eof.330);
+\draw[tr] (empty.30)  to[bend left=28] node[above, lab]{write()} (data.150);
+\draw[tr] (data.210)  to[bend left=28] node[below, lab]{read() hết} (empty.330);
+\draw[tr] (data.30)   to[bend left=28] node[above, lab]{write() lấp đầy} (full.150);
+\draw[tr] (full.210)  to[bend left=28] node[below, lab]{read()} (data.330);
+
+\node[note] at (0,-2.45)     {read() $\to$ 0\\ poll: OUT\,|\,HUP};
+\node[note] at (4.25,-2.45)  {read() ngủ / \texttt{-EAGAIN}\\ poll: OUT};
+\node[note] at (8.5,-2.45)   {read, write không ngủ$^{*}$\\ poll: IN\,|\,OUT};
+\node[note] at (12.75,-2.45) {write() ngủ / \texttt{-EAGAIN}\\ poll: IN};
+\end{tikzpicture}
+\caption{Trạng thái của một thiết bị sbpipe. ($^{*}$) \texttt{write()} $\le 64$
+byte vẫn ngủ nếu $size-count < len$. Ở CÓ DỮ LIỆU và ĐẦY, nếu writer cuối đã
+đóng thì reader vẫn đọc tiếp được, khi đọc hết thiết bị chuyển sang HẾT FILE.}
+\end{figure}
+
+Ngay sau \texttt{insmod} thiết bị ở trạng thái HẾT FILE vì chưa có file nào mở
+để ghi, nên \texttt{cat /dev/sbpipe0} khi không có ai ghi sẽ kết thúc ngay
+(R3). Hai thiết bị có hai bộ biến riêng, không dùng chung trạng thái nào, nên
+mỗi thiết bị có một sơ đồ như trên chạy độc lập.
+
+% =====================================================================
+\sect{III. Xử lý đồng thời}
+
+\subsect{1. Biến dùng chung và khóa bảo vệ}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|p{3.7cm}|p{5.2cm}|p{6.1cm}|}
+\hline
+\textbf{Biến} & \textbf{Hàm đọc / ghi} & \textbf{Bảo vệ bởi} \\ \hline
+\texttt{buf[]}, \texttt{head}, \texttt{tail}, \texttt{count} &
+read, write (đọc, ghi); poll (đọc) & \texttt{dev->lock} (mutex của thiết bị đó) \\ \hline
+\texttt{nreaders}, \texttt{nwriters} & open, release (ghi); read, poll (đọc) & \texttt{dev->lock} \\ \hline
+\texttt{count}, \texttt{nwriters} trong điều kiện thức dậy &
+\texttt{wait\_event\_interruptible()} & Đọc không khóa bằng \texttt{READ\_ONCE}, ghi
+bằng \texttt{WRITE\_ONCE}. Chỉ là gợi ý để thức dậy, luôn kiểm tra lại dưới
+\texttt{dev->lock} \\ \hline
+Danh sách chờ của \texttt{readq}, \texttt{writeq} & wait\_event, wake\_up, poll\_wait &
+spinlock nằm sẵn trong \texttt{wait\_queue\_head\_t} \\ \hline
+\texttt{size}, \texttt{cdev}, \texttt{devt}, \texttt{sbclass} & init (ghi), các hàm khác chỉ đọc &
+Không cần khóa: ghi xong trước khi node được tạo, refcount của module chặn
+\texttt{exit} khi còn file mở \\ \hline
+\end{tabular}
+\caption{Biến dùng chung và khóa tương ứng}
+\end{table}
+
+\textbf{Vì sao dùng mutex.} Đoạn găng chứa \texttt{copy\_to\_user} và
+\texttt{copy\_from\_user}. Hai hàm này có thể gây page fault và ngủ trong lúc
+kernel nạp trang của tiến trình, vì vậy không được gọi khi đang giữ spinlock
+(C2). Mutex cho phép tiến trình ngủ khi đang giữ khóa nên phù hợp. Em dùng
+\texttt{mutex\_lock\_interruptible()} trong read/write để tiến trình đang chờ
+khóa vẫn nhận được tín hiệu. Biến nguyên tử cũng không đủ, vì mỗi thao tác phải
+cập nhật cùng lúc nội dung buffer, \texttt{head}/\texttt{tail} và
+\texttt{count}. Mỗi thiết bị có một mutex riêng nên ghi vào \texttt{sbpipe0}
+không chặn \texttt{sbpipe1}. Driver không bao giờ giữ hai khóa cùng lúc và gọi
+\texttt{wake\_up} sau khi đã nhả mutex, nên không có thứ tự khóa nào có thể gây
+deadlock; lockdep trong kernel debug cũng không báo gì (TC17).
+
+\subsect{2. Trình tự ngủ và đánh thức}
+
+Nguyên tắc là \textbf{không bao giờ ngủ khi đang giữ \texttt{dev->lock}}, vì bên
+sẽ đánh thức mình (writer với reader và ngược lại) cần đúng khóa đó để thay đổi
+buffer. Vòng chờ của \texttt{read()} (\texttt{write()} giống hệt, đổi điều kiện
+và hàng đợi):
+
+\begin{lstlisting}[style=ccode]
+if (mutex_lock_interruptible(&dev->lock))
+	return -ERESTARTSYS;
+while (dev->count == 0) {
+	if (dev->nwriters == 0) {             /* rong va khong con writer */
+		mutex_unlock(&dev->lock);
+		return 0;
+	}
+	mutex_unlock(&dev->lock);             /* (1) nha lock truoc khi ngu */
+	if (filp->f_flags & O_NONBLOCK)
+		return -EAGAIN;
+	if (wait_event_interruptible(dev->readq, sb_readable(dev)))
+		return -ERESTARTSYS;              /* (2) bi tin hieu danh thuc */
+	if (mutex_lock_interruptible(&dev->lock))  /* (3) lay lai lock */
+		return -ERESTARTSYS;
+	/* (4) quay lai while: kiem tra lai dieu kien duoi lock */
+}
+/* chep du lieu, cap nhat tail/count, mutex_unlock, wake_up_interruptible(&dev->writeq) */
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  act/.style={align=left, font=\footnotesize},
+  lk/.style={fill=orange!70, draw=orange!90!black},
+  >={Stealth[length=2.2mm]}]
+\node[draw, thick, fill=blue!8, minimum width=2.6cm] (R) at (0,0) {Reader};
+\node[draw, thick, fill=green!10, minimum width=2.6cm] (W) at (10,0) {Writer};
+\draw[dashed, gray] (0,-0.35) -- (0,-9.6);
+\draw[dashed, gray] (10,-0.35) -- (10,-9.6);
+% reader giu lock lan 1
+\draw[lk] (-0.12,-0.7) rectangle (0.12,-1.9);
+\node[act, anchor=west] at (0.3,-0.8)  {\texttt{mutex\_lock\_interruptible} $\to$ giữ lock};
+\node[act, anchor=west] at (0.3,-1.3)  {\texttt{count == 0}, \texttt{nwriters > 0}};
+\node[act, anchor=west] at (0.3,-1.8)  {\textbf{(1)} \texttt{mutex\_unlock}};
+% reader ngu
+\draw[decorate, decoration={zigzag, amplitude=1.2pt, segment length=4pt}, thick, gray] (0,-2.2) -- (0,-5.4);
+\node[act, anchor=west] at (0.3,-2.4) {\textbf{(2)} \texttt{wait\_event\_interruptible(readq, ...)}:};
+\node[act, anchor=west] at (0.3,-2.85){vào hàng đợi, điều kiện sai $\to$ ngủ (trạng thái S)};
+% writer giu lock
+\draw[lk] (9.88,-3.1) rectangle (10.12,-4.6);
+\node[act, anchor=east] at (9.7,-3.2) {\texttt{mutex\_lock\_interruptible} $\to$ giữ lock (không bị chặn)};
+\node[act, anchor=east] at (9.7,-3.65){\texttt{copy\_from\_user}, \texttt{head += n}, \texttt{count += n}};
+\node[act, anchor=east] at (9.7,-4.1) {kiểm tra \texttt{size - count >= need} trước đó};
+\node[act, anchor=east] at (9.7,-4.55){\texttt{mutex\_unlock}};
+\draw[->, thick, red!70!black] (10,-5.1) -- node[above, font=\footnotesize]{\texttt{wake\_up\_interruptible(\&readq)}} (0,-5.1);
+% reader thuc day
+\node[act, anchor=west] at (0.3,-5.75){thức dậy, \texttt{sb\_readable()} đúng $\to$ thoát \texttt{wait\_event}};
+\draw[lk] (-0.12,-6.2) rectangle (0.12,-8.8);
+\node[act, anchor=west] at (0.3,-6.3) {\textbf{(3)} \texttt{mutex\_lock\_interruptible} $\to$ giữ lock};
+\node[act, anchor=west] at (0.3,-6.8) {\textbf{(4)} kiểm tra lại \texttt{while (count == 0)}: reader khác có thể};
+\node[act, anchor=west] at (0.3,-7.2) {\phantom{\textbf{(4)} }đã lấy hết dữ liệu, khi đó quay lại (1)};
+\node[act, anchor=west] at (0.3,-7.7) {\texttt{copy\_to\_user}, \texttt{tail += n}, \texttt{count -= n}};
+\node[act, anchor=west] at (0.3,-8.2) {\texttt{mutex\_unlock}};
+\draw[->, thick, red!70!black] (0,-9.2) -- node[above, font=\footnotesize]{\texttt{wake\_up\_interruptible(\&writeq)}: writer đang chờ chỗ trống} (10,-9.2);
+\end{tikzpicture}
+\caption{Reader ngủ khi buffer rỗng và được writer đánh thức (khối màu cam: thời gian giữ \texttt{dev->lock})}
+\end{figure}
+
+\texttt{wait\_event\_interruptible()} đưa tiến trình vào hàng đợi trước rồi mới
+kiểm tra điều kiện, nên nếu writer đánh thức đúng lúc giữa (1) và (2) thì tín
+hiệu không bị mất: điều kiện đã đúng và reader không ngủ. Phải kiểm tra lại ở
+(4) vì \texttt{wake\_up\_interruptible} đánh thức mọi reader đang chờ, chỉ
+reader lấy được khóa trước mới có dữ liệu; điều kiện trong \texttt{wait\_event}
+lại được đọc khi không giữ khóa. Bảng dưới tóm tắt hai phía:
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|p{3.6cm}|p{5.5cm}|p{5.9cm}|}
+\hline
+ & \textbf{Reader} & \textbf{Writer} \\ \hline
+Điều kiện ngủ (dưới khóa) & \texttt{count == 0 \&\& nwriters > 0} & \texttt{size - count < need} \\ \hline
+Hàng đợi & \texttt{readq} & \texttt{writeq} \\ \hline
+Điều kiện thức dậy & \texttt{count > 0 || nwriters == 0} & \texttt{size - count >= need} \\ \hline
+Bị đánh thức bởi & \texttt{write()} thành công; \texttt{close()} của writer cuối & \texttt{read()} thành công \\ \hline
+\texttt{O\_NONBLOCK} / tín hiệu & \texttt{-EAGAIN} / \texttt{-ERESTARTSYS} & \texttt{-EAGAIN} / \texttt{-ERESTARTSYS} \\ \hline
+\end{tabular}
+\caption{Ngủ và đánh thức ở hai phía}
+\end{table}
+
+\texttt{poll()} gọi \texttt{poll\_wait} trên cả hai hàng đợi rồi mới đọc
+\texttt{count}, \texttt{nwriters} dưới mutex, nên một lần \texttt{wake\_up} ở
+read/write/release cũng đánh thức các tiến trình đang \texttt{poll}.
+
+% =====================================================================
+\sect{IV. Thiết kế kiểm thử}
+
+Bộ test có 19 test case. TC02--TC13 viết bằng C và pthread trong
+\texttt{tests/sbtest.c}, stress test TC15--TC16 trong \texttt{tests/sbstress.c},
+các test về nạp/gỡ module viết bằng shell trong \texttt{scripts/run\_tests.sh}.
+Chỉ cần một lệnh \texttt{run\_tests.sh}: script chạy lần lượt các test case,
+in bảng tổng kết và trả về 0 khi tất cả PASS. Mô tả đầy đủ từng test case nằm
+trong \texttt{tests/TESTCASES.md}; bảng dưới là bản rút gọn.
+
+Một vài điểm em làm để tiêu chí đạt/trượt khách quan:
+\begin{itemize}[itemsep=0pt]
+\item \textbf{Kiểm tra ngủ thật sự:} test không chỉ đo thời gian mà đọc trạng thái
+thread trong \texttt{/proc/self/task/<tid>/stat} (phải là \texttt{S}) và in
+\texttt{wchan}.
+\item \textbf{Phân biệt \texttt{-ERESTARTSYS} với \texttt{-EINTR}:} cả hai đều hiện
+ra là \texttt{EINTR} ở user space nếu handler không có \texttt{SA\_RESTART}.
+Khi có \texttt{SA\_RESTART}, kernel chỉ tự gọi lại \texttt{read()/write()} nếu
+driver trả về \texttt{-ERESTARTSYS}, nên TC10 kiểm tra cả hai trường hợp.
+\item \textbf{Theo dõi dmesg (C3):} trước mỗi test case script ghi lại số dòng
+dmesg, sau test case tìm trong phần mới các mẫu \texttt{Oops}, \texttt{BUG:},
+\texttt{WARNING:}, \texttt{Call Trace}, cảnh báo lockdep, KASAN, hung task,
+\texttt{sleeping function called from invalid context}, kmemleak. Có một dòng
+khớp là test case FAIL.
+\item \textbf{Phát hiện treo:} mỗi test case chạy trong một nhóm tiến trình riêng,
+quá 90~s thì script in trạng thái, \texttt{wchan} và kernel stack của từng thread
+rồi \texttt{kill -9} cả nhóm. Đây là cách bắt các lỗi deadlock.
+\item \textbf{Stress test tự kiểm tra:} mỗi bản ghi 16--64 byte gồm magic, số hiệu
+writer, số thứ tự, dữ liệu sinh từ (writer, số thứ tự) và checksum
+Fletcher-16, ghi bằng đúng một lời gọi \texttt{write()}. Reader kiểm tra
+checksum, đánh dấu (writer, số thứ tự) trong một bitmap bằng phép
+test-and-set nguyên tử. Kết thúc, mỗi bản ghi đã ghi phải được đánh dấu đúng
+một lần, không có bản ghi hỏng, số thứ tự của cùng một writer phải tăng dần.
+\end{itemize}
+
+{\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{longtable}{|p{0.9cm}|p{1.0cm}|p{2.2cm}|p{4.9cm}|p{3.3cm}|p{3.0cm}|}
+\hline
+\textbf{ID} & \textbf{Yêu cầu} & \textbf{Điều kiện đầu} & \textbf{Các bước} & \textbf{Kết quả mong đợi} & \textbf{Tiêu chí đạt} \\ \hline
+\endfirsthead
+\hline
+\textbf{ID} & \textbf{Yêu cầu} & \textbf{Điều kiện đầu} & \textbf{Các bước} & \textbf{Kết quả mong đợi} & \textbf{Tiêu chí đạt} \\ \hline
+\endhead
+TC00 & Nền tảng & Máy ảo đã boot & In \texttt{uname -r}, \texttt{nproc}, RAM, cmdline & Có từ 2 CPU & \texttt{nproc} $\ge 2$ \\ \hline
+TC01 & S1, S2 & Chưa nạp module & \texttt{insmod}; kiểm tra \texttt{/dev/sbpipe0..1}, \texttt{/proc/devices}, \texttt{/sys/class/sbpipe}, tham số capacity & 2 node ký tự cùng major động, minor 0 và 1; capacity 4096 & Mọi số hiệu khớp nhau, capacity = 4096 \\ \hline
+TC02 & S4 & Buffer rỗng & \texttt{lseek} SET/CUR/END, \texttt{pread}, \texttt{pwrite} & \texttt{-1}, \texttt{ESPIPE}; buffer không đổi & Đúng errno ở cả 5 lời gọi \\ \hline
+TC03 & R1, C1 & Buffer rỗng & Ghi \texttt{"ABCDEFGHIJ"}, \texttt{read(4)}, \texttt{read(100)}, \texttt{read(1)}; đẩy $3\cdot cap+123$ byte qua thiết bị, đọc với kích thước 1..613 & \texttt{"ABCD"}; 6 byte \texttt{"EFGHIJ"}; \texttt{EAGAIN}; dữ liệu qua nhiều vòng ring đúng thứ tự & So từng byte, 0 byte sai \\ \hline
+TC04 & R2 & Rỗng, có writer & Thread gọi \texttt{read()}; sau 500 ms đọc trạng thái; ghi \texttt{"wakeup"} & Thread ở trạng thái S; sau khi ghi \texttt{read()} = 6 & State = S và \texttt{read()} trả về trong 5 s \\ \hline
+TC05 & R3 & Rỗng, không writer & \texttt{read()}; reader ngủ rồi đóng writer cuối; 2 writer đóng lần lượt; còn \texttt{"XY"} khi đóng writer & Trả 0 ngay; reader đang ngủ trả 0; đóng 1 trong 2 writer vẫn ngủ; đọc \texttt{"XY"} rồi 0 & Đúng giá trị trả về trong 3 s \\ \hline
+TC06 & R4 & Rỗng & \texttt{write(1000)}; ghi tới khi còn 100 byte trống; \texttt{write(300)} blocking & 1000; 100 trả về ngay; nội dung đúng & Đúng số byte, $< 1$ s, so nội dung \\ \hline
+TC07 & R5 & Đầy & Thread \texttt{write(100)}; đọc 30 byte; lặp với \texttt{write(10)} & Writer ở S tới khi có chỗ; trả về 30 rồi 10 & State = S, giá trị và nội dung đúng \\ \hline
+TC08 & R6 & Còn 30 byte trống & (a) non-blocking \texttt{write(64)}, \texttt{write(31)}, \texttt{write(65)}; (b) blocking \texttt{write(64)}, đọc 20 rồi 20 byte; (c) còn đúng 64 byte & (a) EAGAIN, EAGAIN, 30; (b) vẫn ngủ khi còn 50 byte, trả 64 khi đủ 70; (c) 64 & Giá trị đúng, 64 byte \texttt{'Z'} liền nhau \\ \hline
+TC09 & R7 & Rỗng, có writer & \texttt{read} non-blocking khi rỗng; \texttt{write} khi đầy; bật \texttt{O\_NONBLOCK} bằng \texttt{fcntl}; đóng hết writer rồi \texttt{read} & \texttt{EAGAIN} ngay; dữ liệu không đổi; cuối cùng trả 0 & errno đúng, $<200$ ms \\ \hline
+TC10 & R8 & Tiến trình con ngủ trong read (rỗng) / write (đầy) & Gửi \texttt{SIGUSR1}, handler không và có \texttt{SA\_RESTART} & Không: \texttt{EINTR}, buffer không đổi. Có: lời gọi tự chạy lại và hoàn thành & Mã thoát tiến trình con = 0 ở 4 trường hợp \\ \hline
+TC11 & R9 & Buffer có \texttt{"HELLO"} & \texttt{write}/\texttt{read} với con trỏ \texttt{0x1}, \texttt{NULL}, vùng nửa hợp lệ; quét mọi vị trí head/tail $0..cap-1$ & Luôn \texttt{EFAULT}; không thêm, không mất byte & 0 lỗi trên mọi vị trí \\ \hline
+TC12 & R10 & Rỗng, có writer & \texttt{poll()} khi rỗng, có dữ liệu, đầy; \texttt{poll} blocking rồi đọc/ghi 1 byte; không còn writer & OUT; IN|OUT; IN; poll thức dậy; HUP & revents đúng, thức dậy trong 3 s \\ \hline
+TC13 & S3 & 2 thiết bị rỗng & Làm đầy sbpipe0, ghi sbpipe1; reader ngủ trên sbpipe1, ghi sbpipe0 rồi sbpipe1 & Mỗi thiết bị chứa đủ capacity; reader sbpipe1 chỉ dậy khi sbpipe1 có dữ liệu & Số byte, nội dung, thời điểm thức dậy đúng \\ \hline
+TC14 & R11, S3 & Module đã nạp & Mở \texttt{/dev/sbpipe0}, \texttt{rmmod}; đóng, \texttt{rmmod}; kmemleak; \texttt{insmod capacity=10}; \texttt{capacity=128} & rmmod đầu bị từ chối; sau đó gỡ sạch; capacity sai bị từ chối; 128 byte mỗi thiết bị & Không còn node, class, số hiệu, rò rỉ \\ \hline
+TC15 & C1, R6, C2 & 2 thiết bị rỗng & Song song: sbpipe0 (bản ghi 64 B) và sbpipe1 (16 B), mỗi thiết bị 4 thread ghi + 4 thread đọc, 60 s & Mỗi bản ghi đọc đúng 1 lần, không hỏng, không sai thứ tự, không treo & \texttt{sbstress} in \texttt{PASS}, exit 0 \\ \hline
+TC16 & C1, R7, R10 & Như TC15 & \texttt{sbstress -n}: 4 ghi + 4 đọc, \texttt{O\_NONBLOCK} + \texttt{poll}, 20 s & Như TC15 & Như TC15 \\ \hline
+TC17 & C2 & Đã chạy TC01--16 & Đọc \texttt{/proc/config.gz}, \texttt{/proc/lockdep\_stats}, \texttt{/proc/lockdep} & Có các tùy chọn debug; \texttt{debug\_locks} = 1; lockdep có lớp khóa của sbpipe & Cả ba điều kiện \\ \hline
+TC18 & C3, R11 & Đã chạy TC00--17 & \texttt{rmmod}, lưu toàn bộ dmesg, tìm mẫu lỗi & Gỡ sạch; không Oops/BUG/WARNING & 0 dòng khớp \\ \hline
+\caption{Danh sách test case}
+\end{longtable}
+}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|p{1.6cm}|p{8.2cm}|p{5.2cm}|}
+\hline
+\textbf{Yêu cầu} & \textbf{Nội dung} & \textbf{Test case} \\ \hline
+S1, S2 & Một module, tạo \texttt{/dev/sbpipe0..1}, major động & TC01 \\ \hline
+S3 & Buffer, khóa, wait queue riêng; tham số capacity & TC13, TC14, TC01, TC15 \\ \hline
+S4 & \texttt{stream\_open}, \texttt{lseek} $\to$ \texttt{ESPIPE} & TC02 \\ \hline
+R1 & read khi có dữ liệu & TC03, TC15 \\ \hline
+R2 & read rỗng, còn writer $\to$ ngủ & TC04, TC05, TC13 \\ \hline
+R3 & read rỗng, không writer $\to$ 0 & TC05, TC09, TC15 \\ \hline
+R4 & write còn chỗ $\to$ ghi tối đa & TC06, TC07, TC08 \\ \hline
+R5 & write đầy $\to$ ngủ & TC07, TC08 \\ \hline
+R6 & write $\le 64$ byte nguyên vẹn & TC08, TC15, TC16 \\ \hline
+R7 & \texttt{O\_NONBLOCK} $\to$ \texttt{-EAGAIN} & TC09, TC08, TC16 \\ \hline
+R8 & tín hiệu $\to$ \texttt{-ERESTARTSYS} & TC10 \\ \hline
+R9 & con trỏ hỏng $\to$ \texttt{-EFAULT}, buffer không đổi & TC11 \\ \hline
+R10 & \texttt{poll()} & TC12, TC16 \\ \hline
+R11 & rmmod khi còn mở bị từ chối, gỡ sạch & TC14, TC18 \\ \hline
+C1 & mỗi byte được đọc đúng một lần & TC15, TC16, TC03 \\ \hline
+C2 & không ngủ khi giữ spinlock hoặc khóa bên đánh thức cần & TC17, TC04, TC07, giới hạn thời gian mọi test \\ \hline
+C3 & không Oops/BUG/WARNING & TC18, kiểm tra dmesg sau mỗi test case \\ \hline
+\end{tabular}
+\caption{Truy vết yêu cầu sang test case (S1--S4: bốn ý của phần cấu trúc trong đề)}
+\end{table}
+
+% =====================================================================
+\input{ketqua}
+
+\end{document}

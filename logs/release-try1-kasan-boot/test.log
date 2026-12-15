@@ -1,0 +1,291 @@
+sbpipe test suite - 2026-12-15 02:03:07
+module : /mnt/build/release/sbpipe.ko
+log    : /mnt/logs/release
+
+================ TC00: Moi truong kiem thu (nhieu CPU) ================
+  uname -r : 7.0.14-edu-dbg
+  CPU      : 4 x QEMU TCG CPU version 2.5+
+  RAM      : 1663184 kB
+  OS       : Ubuntu 24.04 LTS
+  cmdline  : root=/dev/vda ro console=ttyS0 loglevel=4 panic=5 init=/bin/bash -- -c "mount -t proc proc /proc; mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 proj /mnt && exec /bin/bash /mnt/vm/guest_init.sh"
+  ok   may ao co 4 CPU (khong kiem thu tren may mot CPU)
+[TC00] => PASS
+
+================ TC01: Nap module: 2 thiet bi, major dong, cdev/class/device ================
+  insmod /mnt/build/release/sbpipe.ko
+    | [   45.454952] sbpipe: loading out-of-tree module taints kernel.
+    | [   45.533443] sbpipe: loaded: major=248, 2 devices, capacity=4096
+    crw-rw-rw- 1 root root 248, 0 Dec 15 02:03 /dev/sbpipe0
+    crw-rw-rw- 1 root root 248, 1 Dec 15 02:03 /dev/sbpipe1
+  ok   /dev/sbpipe0 va /dev/sbpipe1 duoc tao tu dong, la character device
+  ok   cung major 248, minor lan luot 0 va 1
+  ok   /proc/devices: "248 sbpipe"
+  ok   major 248 nam trong vung cap phat dong (234-254, 384-511)
+  ok   class sbpipe trong sysfs: sbpipe0 -> 248:0, sbpipe1 -> 248:1
+  ok   tham so capacity mac dinh = 4096
+[TC01] => PASS
+
+================ TC02: Thiet bi luong: lseek/pread/pwrite -> ESPIPE ================
+[TC02] Dac ta Cau truc 4: open() goi stream_open(), lseek() tra ve ESPIPE
+[TC02]   ok   lseek(fd, 0, SEEK_SET) = -1, errno = ESPIPE
+[TC02]   ok   lseek(fd, 5, SEEK_CUR) = -1, errno = ESPIPE
+[TC02]   ok   lseek(fd, 0, SEEK_END) = -1, errno = ESPIPE
+[TC02]   ok   pwrite(fd, buf, 1, 0) = -1, errno = ESPIPE
+[TC02]   ok   pread(fd, buf, 1, 0) = -1, errno = ESPIPE
+[TC02]   ok   buffer van rong sau cac loi goi tren (read -> EAGAIN)
+[TC02] PASS
+[TC02] => PASS
+
+================ TC03: read() co du lieu: FIFO, toi da so byte yeu cau ================
+[TC03] Dac ta R1: read() co du lieu -> toi da so byte yeu cau, byte cu nhat truoc, xoa khoi buffer
+[TC03]   ok   write("ABCDEFGHIJ", 10) = 10
+[TC03]   ok   read(4) = 4, nhan "ABCD"
+[TC03]   ok   read(100) = 6, nhan "EFGHIJ" (chi con 6 byte)
+[TC03]   ok   read(1) tiep theo -> EAGAIN: byte da doc da bi xoa
+[TC03]   ok   truyen 12411 byte (> 3 vong ring buffer), doc lai 12411 byte, sai 0 byte
+[TC03] PASS
+[TC03] => PASS
+
+================ TC04: read() rong, con writer: ngu den khi co du lieu ================
+[TC04] Dac ta R2: read() buffer rong, con tien trinh ghi -> ngu cho den khi co du lieu
+[TC04]   ok   sau 500 ms read() chua tra ve, thread o trang thai S (wchan=sbpipe_read)
+[TC04]   ok   writer ghi "wakeup" -> reader thuc day, read() = 6
+[TC04] PASS
+[TC04] => PASS
+
+================ TC05: read() rong, khong con writer: tra ve 0 ================
+[TC05] Dac ta R3: read() buffer rong, khong con tien trinh ghi -> tra ve 0 (het file)
+[TC05]   ok   khong co writer nao: read() = 0 ngay lap tuc
+[TC05]   ok   co writer: reader dang ngu (state=S)
+[TC05]   ok   writer cuoi cung dong -> reader dang ngu thuc day, read() = 0
+[TC05]   ok   hai writer, dong mot writer: reader van ngu (con 1 writer)
+[TC05]   ok   dong writer con lai -> read() = 0
+[TC05]   ok   con du lieu, khong con writer: read() = 2 "XY" truoc
+[TC05]   ok   het du lieu: read() = 0
+[TC05] PASS
+[TC05] => PASS
+
+================ TC06: write() con cho: luu nhieu nhat, tra ve so byte da luu ================
+[TC06] Dac ta R4: write() con cho trong -> luu nhieu byte nhat co the, tra ve so byte da luu
+[TC06]   ok   buffer rong: write(1000) = 1000
+[TC06]   ok   ghi them 2996 byte, buffer con dung 100 byte trong
+[TC06]   ok   fd blocking, con 100 byte trong: write(300) = 100
+[TC06]   ok   write() tra ve ngay (1 ms), khong ngu khi con cho
+[TC06]   ok   doc lai 4096 byte = capacity, dung noi dung va thu tu
+[TC06] PASS
+[TC06] => PASS
+
+================ TC07: write() khi day: ngu den khi co cho trong ================
+[TC07] Dac ta R5: write() khi buffer day -> ngu cho den khi tien trinh doc giai phong cho
+[TC07]   ok   lam day buffer: 4096 byte
+[TC07]   ok   write(100) khi day: chua tra ve sau 500 ms, state=S (wchan=sbpipe_write)
+[TC07]   ok   reader doc 30 byte
+[TC07]   ok   writer thuc day, luu duoc 30 byte (vua du cho trong)
+[TC07]   ok   write(10) khi day: dang ngu
+[TC07]   ok   reader doc 10 byte -> write(10) = 10
+[TC07]   ok   noi dung cuoi cung dung thu tu (4096 byte)
+[TC07] PASS
+[TC07] => PASS
+
+================ TC08: write() <= 64 byte: nguyen tu, khong ghi mot phan ================
+[TC08] Dac ta R6: write() toi da 64 byte -> luu toan bo mot lan, khong bao gio ghi mot phan
+[TC08]   ok   con 30 byte trong, write(64) = -1 (EAGAIN), khong ghi 30 byte
+[TC08]   ok   con 30 byte trong, write(31) = -1 (EAGAIN)
+[TC08]   ok   con 30 byte trong, write(65) = 30: khoi > 64 byte duoc phep ghi mot phan
+[TC08]   ok   buffer chi chua du lieu cu + 30 byte cua write(65)
+[TC08]   ok   con 30 byte trong: write(64) dang ngu
+[TC08]   ok   doc 20 byte -> con 50 byte trong (< 64): writer van ngu
+[TC08]   ok   doc them 20 byte -> con 70 byte: write(64) = 64
+[TC08]   ok   doc lai 4090 byte: 64 byte 'Z' nam lien nhau o cuoi, khong xen ke
+[TC08]   ok   con dung 64 byte trong: write(64) = 64
+[TC08]   ok   buffer day dung capacity (4096 byte)
+[TC08] PASS
+[TC08] => PASS
+
+================ TC09: O_NONBLOCK: -EAGAIN thay vi ngu ================
+[TC09] Dac ta R7: mo voi O_NONBLOCK va le ra phai ngu -> tra ve -EAGAIN
+[TC09]   ok   read() khi rong (con writer) = -1, errno = EAGAIN
+[TC09]   ok   tra ve ngay sau 2 ms
+[TC09]   ok   write(1) khi day = -1, errno = EAGAIN
+[TC09]   ok   write(100) khi day = -1, errno = EAGAIN
+[TC09]   ok   fcntl(F_SETFL, O_NONBLOCK) roi write() = -1, errno = EAGAIN
+[TC09]   ok   du lieu khong doi: doc lai 4096 byte
+[TC09]   ok   rong va khong con writer: read() non-blocking = 0 (het file, khong phai EAGAIN)
+[TC09] PASS
+[TC09] => PASS
+
+================ TC10: Tin hieu khi dang ngu: -ERESTARTSYS ================
+[TC10] Dac ta R8: read()/write() dang ngu nhan tin hieu -> -ERESTARTSYS
+[TC10]   ok   [read] tien trinh con dang ngu trong read() (state=S)
+[TC10]   ok   [read] SIGUSR1 -> read() = -1, errno = EINTR (exit=0)
+[TC10]   ok   [read, SA_RESTART] tien trinh con dang ngu trong read() (state=S)
+[TC10]   ok   [read, SA_RESTART] sau SIGUSR1 read() duoc goi lai va ngu tiep (state=S)
+[TC10]   ok   [read, SA_RESTART] read() tu khoi dong lai va nhan "DATA" -> driver tra -ERESTARTSYS (exit=0)
+[TC10]   ok   [write] buffer day, tien trinh con dang ngu trong write() (state=S)
+[TC10]   ok   [write] SIGUSR1 -> write() = -1, errno = EINTR (exit=0)
+[TC10]   ok   [write] buffer khong thay doi sau khi bi ngat (4096 byte)
+[TC10]   ok   [write, SA_RESTART] buffer day, tien trinh con dang ngu trong write() (state=S)
+[TC10]   ok   [write, SA_RESTART] write() duoc goi lai va ngu tiep (state=S)
+[TC10]   ok   [write, SA_RESTART] doc 64 byte -> write() khoi dong lai thanh cong (exit=0)
+[TC10]   ok   [write, SA_RESTART] noi dung: du lieu cu roi 64 byte 'Q'
+[TC10] PASS
+[TC10] => PASS
+
+================ TC11: Con tro user khong hop le: -EFAULT, buffer khong doi ================
+[TC11] Dac ta R9: con tro user khong hop le -> -EFAULT, buffer khong thay doi
+[TC11]   ok   write(con tro 0x1, 10) = -1, errno = EFAULT
+[TC11]   ok   write(NULL, 10) = -1, errno = EFAULT
+[TC11]   ok   write(10 byte hop le + 30 byte hong, 40) = -1, errno = EFAULT
+[TC11]   ok   write(10 byte hop le + 190 byte hong, 200) = -1, errno = EFAULT
+[TC11]   ok   buffer van chi co "HELLO" (5 byte)
+[TC11]   ok   read(con tro 0x1, 5) = -1, errno = EFAULT
+[TC11]   ok   read(NULL, 5) = -1, errno = EFAULT
+[TC11]   ok   read(64) vao vung 10 byte hop le + 54 byte hong = -1, EFAULT
+[TC11]   ok   64 byte van con nguyen trong buffer (64 byte)
+[TC11]   ok   quet 4096 vi tri head: write() con tro hong luon EFAULT va khong luu byte nao (0 loi)
+[TC11]   ok   quet 4096 vi tri tail: read() con tro hong luon EFAULT va khong mat byte nao (0 loi)
+[TC11] PASS
+[TC11] => PASS
+
+================ TC12: poll(): POLLIN khi co du lieu, POLLOUT khi con cho ================
+[TC12] Dac ta R10: poll() bao doc duoc khi co du lieu, ghi duoc khi con cho trong
+[TC12]   ok   buffer rong: reader revents=0x0 (khong POLLIN), writer revents=0x4 (POLLOUT)
+[TC12]   ok   co 10 byte: POLLIN=1, POLLOUT=1
+[TC12]   ok   buffer day: POLLIN=1, POLLOUT=0
+[TC12]   ok   poll(POLLOUT) khi day: dang cho
+[TC12]   ok   doc 1 byte -> poll() thuc day, revents=0x4
+[TC12]   ok   poll(POLLIN) khi rong: dang cho
+[TC12]   ok   ghi 1 byte -> poll() thuc day, revents=0x1
+[TC12]   ok   rong va khong con writer: revents=0x10 (POLLHUP, khong POLLIN)
+[TC12] PASS
+[TC12] => PASS
+
+================ TC13: Hai thiet bi doc lap (buffer, lock, wait queue rieng) ================
+[TC13] Dac ta Cau truc 3: moi thiet bi co ring buffer, lock, wait queue rieng; capacity mac dinh 4096
+[TC13]   ok   tham so capacity = 4096
+[TC13]   ok   sbpipe0 nhan dung 4096 byte roi day
+[TC13]   ok   sbpipe1 van rong khi sbpipe0 day
+[TC13]   ok   sbpipe1 van nhan duoc 4096 byte (buffer rieng)
+[TC13]   ok   doc lai: moi thiet bi tra dung du lieu cua minh (4096/4096 byte)
+[TC13]   ok   reader ngu tren sbpipe1 khong bi danh thuc boi du lieu ghi vao sbpipe0
+[TC13]   ok   ghi vao sbpipe1 -> reader cua sbpipe1 thuc day
+[TC13]   ok   du lieu "dev0" van nam o sbpipe0
+[TC13] PASS
+[TC13] => PASS
+
+================ TC14: rmmod khi con file mo; go module sach; tham so capacity ================
+  ok   rmmod khi /dev/sbpipe0 con mo bi tu choi: "rmmod: ERROR: Module sbpipe is in use"
+  ok   module van nap, so tham chieu = 2
+  ok   dong file roi rmmod sbpipe thanh cong
+  ok   khong con /dev/sbpipe0, /dev/sbpipe1
+  ok   khong con /sys/class/sbpipe
+  ok   khong con dong sbpipe trong /proc/devices (da tra so hieu)
+  ok   khong con /sys/module/sbpipe
+  ok   kmemleak: 0 vung nho bi ro ri sau khi go module
+  ok   insmod capacity=10 (< 64) bi tu choi: "insmod: ERROR: could not insert module /mnt/build/release/sbpipe.ko: Invalid parameters"
+  ok   nap that bai khong de lai node, class hay so hieu
+  ok   insmod capacity=128
+[TC14]   ok   sysfs: capacity = 128
+[TC14]   ok   sbpipe0 chua dung 128 byte, doc lai 128 byte
+[TC14]   ok   sbpipe1 chua dung 128 byte, doc lai 128 byte
+  ok   rmmod
+  ok   nap lai voi capacity mac dinh cho cac test sau
+[TC14] => PASS
+
+================ TC15: Stress 4 ghi + 4 doc tren moi thiet bi, 60s ================
+  [sbpipe0] sbstress: dev=/dev/sbpipe0 writers=4 readers=4 record=64 byte time=60s mode=blocking
+  [sbpipe0]   t= 10s  da doc 306591 ban ghi
+  [sbpipe0]   t= 20s  da doc 611026 ban ghi
+  [sbpipe0]   t= 30s  da doc 916226 ban ghi
+  [sbpipe0]   t= 40s  da doc 1228711 ban ghi
+  [sbpipe0]   t= 50s  da doc 1524113 ban ghi
+  [sbpipe0]   t= 60s  da doc 1837426 ban ghi
+  [sbpipe0]   ket qua: ghi 1838130 ban ghi, doc 1838130 ban ghi (117640320 byte) trong 60.3 s
+  [sbpipe0]     writer 0: 467492 ban ghi
+  [sbpipe0]     writer 1: 465409 ban ghi
+  [sbpipe0]     writer 2: 455476 ban ghi
+  [sbpipe0]     writer 3: 449753 ban ghi
+  [sbpipe0]   mat=0  doc_hai_lan=0  tron_lan(hong)=0  sai_thu_tu=0  doc_le_ban_ghi=0
+  [sbpipe0]   write_ngan=0  loi_write=0  loi_read=0  khong_ro_nguon=0
+  [sbpipe0]   => PASS
+  [sbpipe1] sbstress: dev=/dev/sbpipe1 writers=4 readers=4 record=16 byte time=60s mode=blocking
+  [sbpipe1]   t= 10s  da doc 343803 ban ghi
+  [sbpipe1]   t= 20s  da doc 713635 ban ghi
+  [sbpipe1]   t= 30s  da doc 1059611 ban ghi
+  [sbpipe1]   t= 40s  da doc 1407885 ban ghi
+  [sbpipe1]   t= 50s  da doc 1752683 ban ghi
+  [sbpipe1]   t= 60s  da doc 2096231 ban ghi
+  [sbpipe1]   ket qua: ghi 2096629 ban ghi, doc 2096629 ban ghi (33546064 byte) trong 60.3 s
+  [sbpipe1]     writer 0: 518860 ban ghi
+  [sbpipe1]     writer 1: 502516 ban ghi
+  [sbpipe1]     writer 2: 533668 ban ghi
+  [sbpipe1]     writer 3: 541585 ban ghi
+  [sbpipe1]   mat=0  doc_hai_lan=0  tron_lan(hong)=0  sai_thu_tu=0  doc_le_ban_ghi=0
+  [sbpipe1]   write_ngan=0  loi_write=0  loi_read=0  khong_ro_nguon=0
+  [sbpipe1]   => PASS
+  ok   sbpipe0: 4 luong ghi + 4 luong doc, ban ghi 64 byte, 60s
+  ok   sbpipe1: 4 luong ghi + 4 luong doc, ban ghi 16 byte, 60s (chay song song)
+[TC15] => PASS
+
+================ TC16: Stress O_NONBLOCK + poll(), 4 ghi + 4 doc, 20s ================
+sbstress: dev=/dev/sbpipe0 writers=4 readers=4 record=32 byte time=20s mode=O_NONBLOCK+poll
+  t= 10s  da doc 219244 ban ghi
+  t= 20s  da doc 450570 ban ghi
+  ket qua: ghi 450584 ban ghi, doc 450584 ban ghi (14418688 byte) trong 20.2 s
+    writer 0: 107428 ban ghi
+    writer 1: 112197 ban ghi
+    writer 2: 117342 ban ghi
+    writer 3: 113617 ban ghi
+  mat=0  doc_hai_lan=0  tron_lan(hong)=0  sai_thu_tu=0  doc_le_ban_ghi=0
+  write_ngan=0  loi_write=0  loi_read=0  khong_ro_nguon=0
+  => PASS
+[TC16] => PASS
+
+================ TC17: Kiem tra khoa bang lockdep / DEBUG_ATOMIC_SLEEP ================
+  ok   kernel bat CONFIG_SMP
+  ok   kernel bat CONFIG_PROVE_LOCKING
+  ok   kernel bat CONFIG_DEBUG_ATOMIC_SLEEP
+  ok   kernel bat CONFIG_DEBUG_MUTEXES
+  ok   kernel bat CONFIG_DEBUG_SPINLOCK
+  ok   kernel bat CONFIG_DETECT_HUNG_TASK
+  ok   kernel bat CONFIG_KASAN
+  FAIL lockdep van hoat dong sau toan bo test: debug_locks = 0 (chua phat hien vi pham)
+  FAIL lockdep da theo doi cac khoa cua sbpipe:
+  hung_task_timeout_secs = 20
+[TC17] => FAIL
+
+================ TC18: dmesg sach trong toan bo qua trinh; go module lan cuoi ================
+  ok   go module lan cuoi sach se
+  ok   toan bo dmesg trong qua trinh test (9 dong) khong co Oops/BUG/WARNING
+  cac dong dmesg cua sbpipe:
+    | [   45.454952] sbpipe: loading out-of-tree module taints kernel.
+    | [   45.533443] sbpipe: loaded: major=248, 2 devices, capacity=4096
+    | [  104.063804] sbpipe: unloaded
+    | [  130.855073] sbpipe: capacity=10 khong hop le (can 64..1048576)
+    | [  131.731559] sbpipe: loaded: major=248, 2 devices, capacity=128
+    | [  133.395114] sbpipe: unloaded
+    | [  134.127528] sbpipe: loaded: major=248, 2 devices, capacity=4096
+    | [  231.342204] sbpipe: unloaded
+[TC18] => PASS
+
+======================== TONG KET ========================
+  TC00  PASS  Moi truong kiem thu (nhieu CPU)
+  TC01  PASS  Nap module: 2 thiet bi, major dong, cdev/class/device
+  TC02  PASS  Thiet bi luong: lseek/pread/pwrite -> ESPIPE
+  TC03  PASS  read() co du lieu: FIFO, toi da so byte yeu cau
+  TC04  PASS  read() rong, con writer: ngu den khi co du lieu
+  TC05  PASS  read() rong, khong con writer: tra ve 0
+  TC06  PASS  write() con cho: luu nhieu nhat, tra ve so byte da luu
+  TC07  PASS  write() khi day: ngu den khi co cho trong
+  TC08  PASS  write() <= 64 byte: nguyen tu, khong ghi mot phan
+  TC09  PASS  O_NONBLOCK: -EAGAIN thay vi ngu
+  TC10  PASS  Tin hieu khi dang ngu: -ERESTARTSYS
+  TC11  PASS  Con tro user khong hop le: -EFAULT, buffer khong doi
+  TC12  PASS  poll(): POLLIN khi co du lieu, POLLOUT khi con cho
+  TC13  PASS  Hai thiet bi doc lap (buffer, lock, wait queue rieng)
+  TC14  PASS  rmmod khi con file mo; go module sach; tham so capacity
+  TC15  PASS  Stress 4 ghi + 4 doc tren moi thiet bi, 60s
+  TC16  PASS  Stress O_NONBLOCK + poll(), 4 ghi + 4 doc, 20s
+  TC17  FAIL  Kiem tra khoa bang lockdep / DEBUG_ATOMIC_SLEEP
+  TC18  PASS  dmesg sach trong toan bo qua trinh; go module lan cuoi
+  Ket qua: 18/19 test case PASS

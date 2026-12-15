@@ -1,0 +1,87 @@
+% Dinh dang chung cua bao cao (giong cac bao cao thuc hanh Lab)
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+\else
+  \usepackage{fontspec}
+\fi
+\usepackage[vietnamese]{babel}
+\usepackage[a4paper,left=2.5cm,right=2cm,top=2.3cm,bottom=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{float}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathmorphing}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue,
+  pdftitle={Bao cao bai tap lon cuoi ky - sbpipe},pdfauthor={Phung Van Quang}}
+
+\addto\captionsvietnamese{%
+  \renewcommand{\contentsname}{Mục lục}%
+  \renewcommand{\figurename}{Hình}%
+  \renewcommand{\tablename}{Bảng}%
+  \renewcommand{\refname}{Tài liệu tham khảo}%
+}
+\captionsetup{labelsep=colon,font=normalsize}
+\setlength{\parskip}{3pt}
+
+% Muc co danh so La Ma nhu cac bao cao Lab
+\newcommand{\sect}[1]{\section*{#1}\addcontentsline{toc}{section}{#1}}
+\newcommand{\subsect}[1]{\subsection*{#1}\addcontentsline{toc}{subsection}{#1}}
+
+\definecolor{termbg}{RGB}{12,12,12}
+\definecolor{codegray}{RGB}{128,128,128}
+
+\lstdefinestyle{ccode}{
+  language=C,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  directivestyle=\color{blue},
+  stringstyle=\color{red},
+  commentstyle=\color{codegray},
+  numbers=left, numberstyle=\tiny, numbersep=6pt,
+  frame=single, rulecolor=\color{black!70},
+  xleftmargin=1.6em, framexleftmargin=0pt,
+  tabsize=4, showstringspaces=false, breaklines=true,
+  morekeywords={size_t,ssize_t,bool,__user},
+  aboveskip=6pt, belowskip=6pt
+}
+\lstdefinestyle{shell}{
+  language=bash,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{blue},
+  stringstyle=\color{red},
+  commentstyle=\color{codegray},
+  numbers=left, numberstyle=\tiny, numbersep=6pt,
+  frame=single, rulecolor=\color{black!70},
+  xleftmargin=1.6em, framexleftmargin=0pt,
+  showstringspaces=false, breaklines=true,
+  aboveskip=6pt, belowskip=6pt
+}
+% Khung "terminal" cho dau ra chuong trinh
+\lstdefinestyle{term}{
+  basicstyle=\ttfamily\footnotesize\color{white},
+  backgroundcolor=\color{termbg},
+  frame=single, framerule=0pt, framesep=5pt,
+  columns=fullflexible, keepspaces=true,
+  breaklines=true, showstringspaces=false,
+  numbers=none, aboveskip=4pt, belowskip=4pt
+}
+% Log nguyen van trong phu luc
+\lstdefinestyle{logfile}{
+  basicstyle=\ttfamily\scriptsize,
+  frame=single, rulecolor=\color{black!40},
+  columns=fullflexible, keepspaces=true,
+  breaklines=true, showstringspaces=false,
+  numbers=left, numberstyle=\tiny\color{codegray}, numbersep=4pt,
+  xleftmargin=1.8em
+}

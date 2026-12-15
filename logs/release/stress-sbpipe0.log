@@ -1,0 +1,15 @@
+sbstress: dev=/dev/sbpipe0 writers=4 readers=4 record=64 byte time=60s mode=blocking
+  t= 10s  da doc 131096 ban ghi
+  t= 20s  da doc 267668 ban ghi
+  t= 30s  da doc 396067 ban ghi
+  t= 40s  da doc 534826 ban ghi
+  t= 50s  da doc 666976 ban ghi
+  t= 60s  da doc 805952 ban ghi
+  ket qua: ghi 806437 ban ghi, doc 806437 ban ghi (51611968 byte) trong 60.5 s
+    writer 0: 200529 ban ghi
+    writer 1: 201634 ban ghi
+    writer 2: 198965 ban ghi
+    writer 3: 205309 ban ghi
+  mat=0  doc_hai_lan=0  tron_lan(hong)=0  sai_thu_tu=0  doc_le_ban_ghi=0
+  write_ngan=0  loi_write=0  loi_read=0  khong_ro_nguon=0
+  => PASS

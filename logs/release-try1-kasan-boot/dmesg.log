@@ -1,0 +1,9 @@
+[   45.454952] sbpipe: loading out-of-tree module taints kernel.
+[   45.533443] sbpipe: loaded: major=248, 2 devices, capacity=4096
+[   47.192437] stat (141) used greatest stack depth: 25376 bytes left
+[  104.063804] sbpipe: unloaded
+[  130.855073] sbpipe: capacity=10 khong hop le (can 64..1048576)
+[  131.731559] sbpipe: loaded: major=248, 2 devices, capacity=128
+[  133.395114] sbpipe: unloaded
+[  134.127528] sbpipe: loaded: major=248, 2 devices, capacity=4096
+[  231.342204] sbpipe: unloaded

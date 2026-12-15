@@ -1,0 +1,12 @@
+[   73.886374] sbpipe: loading out-of-tree module taints kernel.
+[   74.011434] sbpipe: bien the loi co y: NOLOCK
+[   74.011664] sbpipe: loaded: major=248, 2 devices, capacity=4096
+[   99.921630] hrtimer: interrupt took 2559560 ns
+[  157.525219] sbpipe: unloaded
+[  193.629120] sbpipe: capacity=10 khong hop le (can 64..1048576)
+[  195.177773] sbpipe: bien the loi co y: NOLOCK
+[  195.178568] sbpipe: loaded: major=248, 2 devices, capacity=128
+[  198.108580] sbpipe: unloaded
+[  199.200438] sbpipe: bien the loi co y: NOLOCK
+[  199.200582] sbpipe: loaded: major=248, 2 devices, capacity=4096
+[  368.908593] sbpipe: unloaded

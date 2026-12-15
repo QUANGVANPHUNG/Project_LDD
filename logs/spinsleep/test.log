@@ -1,0 +1,557 @@
+sbpipe test suite - 2026-12-15 03:04:04
+module : /mnt/build/spinsleep/sbpipe.ko
+log    : /mnt/logs/spinsleep
+
+================ TC00: Moi truong kiem thu (nhieu CPU) ================
+  uname -r : 7.0.14-edu-dbg
+  CPU      : 4 x QEMU TCG CPU version 2.5+
+  RAM      : 1664200 kB
+  OS       : Ubuntu 24.04 LTS
+  cmdline  : root=/dev/vda ro console=ttyS0 loglevel=4 panic=5 no5lvl init=/bin/bash -- -c "mount -t proc proc /proc; mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 proj /mnt && exec /bin/bash /mnt/vm/guest_init.sh"
+  ok   may ao co 4 CPU (khong kiem thu tren may mot CPU)
+  ok   dmesg luc boot khong co canh bao (truoc khi nap sbpipe)
+  ok   lockdep dang hoat dong truoc khi test (debug_locks = 1)
+[TC00] => PASS
+
+================ TC01: Nap module: 2 thiet bi, major dong, cdev/class/device ================
+  insmod /mnt/build/spinsleep/sbpipe.ko
+    | [   79.643748] sbpipe: bien the loi co y: SPIN_SLEEP
+    | [   79.643900] sbpipe: loaded: major=248, 2 devices, capacity=4096
+    crw-rw-rw- 1 root root 248, 0 Dec 15 03:04 /dev/sbpipe0
+    crw-rw-rw- 1 root root 248, 1 Dec 15 03:04 /dev/sbpipe1
+  ok   /dev/sbpipe0 va /dev/sbpipe1 duoc tao tu dong, la character device
+  ok   cung major 248, minor lan luot 0 va 1
+  ok   /proc/devices: "248 sbpipe"
+  ok   major 248 nam trong vung cap phat dong (234-254, 384-511)
+  ok   class sbpipe trong sysfs: sbpipe0 -> 248:0, sbpipe1 -> 248:1
+  ok   tham so capacity mac dinh = 4096
+[TC01] => PASS
+
+================ TC02: Thiet bi luong: lseek/pread/pwrite -> ESPIPE ================
+[TC02] Dac ta Cau truc 4: open() goi stream_open(), lseek() tra ve ESPIPE
+[TC02]   ok   lseek(fd, 0, SEEK_SET) = -1, errno = ESPIPE
+[TC02]   ok   lseek(fd, 5, SEEK_CUR) = -1, errno = ESPIPE
+[TC02]   ok   lseek(fd, 0, SEEK_END) = -1, errno = ESPIPE
+[TC02]   ok   pwrite(fd, buf, 1, 0) = -1, errno = ESPIPE
+[TC02]   ok   pread(fd, buf, 1, 0) = -1, errno = ESPIPE
+[TC02]   ok   buffer van rong sau cac loi goi tren (read -> EAGAIN)
+[TC02] PASS
+[TC02] => PASS
+
+================ TC03: read() co du lieu: FIFO, toi da so byte yeu cau ================
+[TC03] Dac ta R1: read() co du lieu -> toi da so byte yeu cau, byte cu nhat truoc, xoa khoi buffer
+[TC03]   ok   write("ABCDEFGHIJ", 10) = 10
+[TC03]   ok   read(4) = 4, nhan "ABCD"
+[TC03]   ok   read(100) = 6, nhan "EFGHIJ" (chi con 6 byte)
+[TC03]   ok   read(1) tiep theo -> EAGAIN: byte da doc da bi xoa
+  !! qua 60 s chua ket thuc (nghi bi treo). Trang thai cac thread:
+    pid 175 tid 175 (sbtest) state=R wchan=0
+[TC03] dmesg xuat hien canh bao trong luc chay test:
+    | [  148.402242] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  148.405728] Call Trace:
+    | [  149.402242] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  149.407590] Call Trace:
+    | [  150.402412] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  150.408171] Call Trace:
+    | [  151.402167] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  151.404683] Call Trace:
+    | [  152.402117] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  152.409288] Call Trace:
+    | [  153.402107] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  153.404905] Call Trace:
+    | [  154.402597] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  154.407783] Call Trace:
+    | [  155.402242] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  155.411870] Call Trace:
+    | [  156.402129] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  156.404832] Call Trace:
+    | [  157.402313] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  157.405800] Call Trace:
+[TC03] => FAIL
+
+================ TC04: read() rong, con writer: ngu den khi co du lieu ================
+[TC04] Dac ta R2: read() buffer rong, con tien trinh ghi -> ngu cho den khi co du lieu
+[TC04]   ok   sau 500 ms read() chua tra ve, thread o trang thai S (wchan=sbpipe_read)
+[TC04]   ok   writer ghi "wakeup" -> reader thuc day, read() = 6
+[TC04] PASS
+[TC04] => PASS
+
+================ TC05: read() rong, khong con writer: tra ve 0 ================
+[TC05] Dac ta R3: read() buffer rong, khong con tien trinh ghi -> tra ve 0 (het file)
+[TC05]   ok   khong co writer nao: read() = 0 ngay lap tuc
+[TC05]   ok   co writer: reader dang ngu (state=S)
+[TC05]   ok   writer cuoi cung dong -> reader dang ngu thuc day, read() = 0
+[TC05]   ok   hai writer, dong mot writer: reader van ngu (con 1 writer)
+[TC05]   ok   dong writer con lai -> read() = 0
+[TC05]   ok   con du lieu, khong con writer: read() = 2 "XY" truoc
+[TC05]   ok   het du lieu: read() = 0
+[TC05] PASS
+[TC05] => PASS
+
+================ TC06: write() con cho: luu nhieu nhat, tra ve so byte da luu ================
+[TC06] Dac ta R4: write() con cho trong -> luu nhieu byte nhat co the, tra ve so byte da luu
+[TC06]   ok   buffer rong: write(1000) = 1000
+[TC06]   ok   ghi them 2996 byte, buffer con dung 100 byte trong
+[TC06]   ok   fd blocking, con 100 byte trong: write(300) = 100
+[TC06]   ok   write() tra ve ngay (2 ms), khong ngu khi con cho
+[TC06]   ok   doc lai 4096 byte = capacity, dung noi dung va thu tu
+[TC06] PASS
+[TC06] => PASS
+
+================ TC07: write() khi day: ngu den khi co cho trong ================
+[TC07] Dac ta R5: write() khi buffer day -> ngu cho den khi tien trinh doc giai phong cho
+[TC07]   ok   lam day buffer: 4096 byte
+[TC07]   ok   write(100) khi day: chua tra ve sau 500 ms, state=S (wchan=sbpipe_write)
+[TC07]   ok   reader doc 30 byte
+[TC07]   ok   writer thuc day, luu duoc 30 byte (vua du cho trong)
+[TC07]   ok   write(10) khi day: dang ngu
+[TC07]   ok   reader doc 10 byte -> write(10) = 10
+[TC07]   ok   noi dung cuoi cung dung thu tu (4096 byte)
+[TC07] PASS
+[TC07] => PASS
+
+================ TC08: write() <= 64 byte: nguyen tu, khong ghi mot phan ================
+[TC08] Dac ta R6: write() toi da 64 byte -> luu toan bo mot lan, khong bao gio ghi mot phan
+[TC08]   ok   con 30 byte trong, write(64) = -1 (EAGAIN), khong ghi 30 byte
+[TC08]   ok   con 30 byte trong, write(31) = -1 (EAGAIN)
+[TC08]   ok   con 30 byte trong, write(65) = 30: khoi > 64 byte duoc phep ghi mot phan
+[TC08]   ok   buffer chi chua du lieu cu + 30 byte cua write(65)
+[TC08]   ok   con 30 byte trong: write(64) dang ngu
+[TC08]   ok   doc 20 byte -> con 50 byte trong (< 64): writer van ngu
+[TC08]   ok   doc them 20 byte -> con 70 byte: write(64) = 64
+[TC08]   ok   doc lai 4090 byte: 64 byte 'Z' nam lien nhau o cuoi, khong xen ke
+[TC08]   ok   con dung 64 byte trong: write(64) = 64
+[TC08]   ok   buffer day dung capacity (4096 byte)
+[TC08] PASS
+[TC08] => PASS
+
+================ TC09: O_NONBLOCK: -EAGAIN thay vi ngu ================
+[TC09] Dac ta R7: mo voi O_NONBLOCK va le ra phai ngu -> tra ve -EAGAIN
+[TC09]   ok   read() khi rong (con writer) = -1, errno = EAGAIN
+[TC09]   ok   tra ve ngay sau 1 ms
+[TC09]   ok   write(1) khi day = -1, errno = EAGAIN
+[TC09]   ok   write(100) khi day = -1, errno = EAGAIN
+[TC09]   ok   fcntl(F_SETFL, O_NONBLOCK) roi write() = -1, errno = EAGAIN
+[TC09]   ok   du lieu khong doi: doc lai 4096 byte
+[TC09]   ok   rong va khong con writer: read() non-blocking = 0 (het file, khong phai EAGAIN)
+[TC09] PASS
+[TC09] => PASS
+
+================ TC10: Tin hieu khi dang ngu: -ERESTARTSYS ================
+[TC10] Dac ta R8: read()/write() dang ngu nhan tin hieu -> -ERESTARTSYS
+[TC10]   ok   [read] tien trinh con dang ngu trong read() (state=S)
+[TC10]   ok   [read] SIGUSR1 -> read() = -1, errno = EINTR (exit=0)
+[TC10]   ok   [read, SA_RESTART] tien trinh con dang ngu trong read() (state=S)
+[TC10]   ok   [read, SA_RESTART] sau SIGUSR1 read() duoc goi lai va ngu tiep (state=S)
+[TC10]   ok   [read, SA_RESTART] read() tu khoi dong lai va nhan "DATA" -> driver tra -ERESTARTSYS (exit=0)
+[TC10]   ok   [write] buffer day, tien trinh con dang ngu trong write() (state=S)
+[TC10]   ok   [write] SIGUSR1 -> write() = -1, errno = EINTR (exit=0)
+[TC10]   FAIL [write] buffer khong thay doi sau khi bi ngat (0 byte)   (sbtest.c:496, errno=14 Bad address)
+[TC10]   ok   [write, SA_RESTART] buffer day, tien trinh con dang ngu trong write() (state=S)
+[TC10]   ok   [write, SA_RESTART] write() duoc goi lai va ngu tiep (state=S)
+[TC10]   FAIL [write, SA_RESTART] doc 64 byte -> write() khoi dong lai thanh cong (exit=0)   (sbtest.c:503, errno=14 Bad address)
+[TC10]   FAIL [write, SA_RESTART] noi dung: du lieu cu roi 64 byte 'Q'   (sbtest.c:510, errno=14 Bad address)
+[TC10] FAIL
+[TC10] => FAIL
+
+================ TC11: Con tro user khong hop le: -EFAULT, buffer khong doi ================
+[TC11] Dac ta R9: con tro user khong hop le -> -EFAULT, buffer khong thay doi
+[TC11]   ok   write(con tro 0x1, 10) = -1, errno = EFAULT
+[TC11]   ok   write(NULL, 10) = -1, errno = EFAULT
+[TC11]   ok   write(10 byte hop le + 30 byte hong, 40) = -1, errno = EFAULT
+[TC11]   ok   write(10 byte hop le + 190 byte hong, 200) = -1, errno = EFAULT
+[TC11]   ok   buffer van chi co "HELLO" (5 byte)
+[TC11]   ok   read(con tro 0x1, 5) = -1, errno = EFAULT
+[TC11]   ok   read(NULL, 5) = -1, errno = EFAULT
+[TC11]   ok   read(64) vao vung 10 byte hop le + 54 byte hong = -1, EFAULT
+[TC11]   ok   64 byte van con nguyen trong buffer (64 byte)
+[TC11]   ok   quet 4096 vi tri head: write() con tro hong luon EFAULT va khong luu byte nao (0 loi)
+[TC11]   ok   quet 4096 vi tri tail: read() con tro hong luon EFAULT va khong mat byte nao (0 loi)
+[TC11] PASS
+[TC11] => PASS
+
+================ TC12: poll(): POLLIN khi co du lieu, POLLOUT khi con cho ================
+[TC12] Dac ta R10: poll() bao doc duoc khi co du lieu, ghi duoc khi con cho trong
+[TC12]   ok   buffer rong: reader revents=0x0 (khong POLLIN), writer revents=0x4 (POLLOUT)
+[TC12]   ok   co 10 byte: POLLIN=1, POLLOUT=1
+[TC12]   ok   buffer day: POLLIN=1, POLLOUT=0
+[TC12]   ok   poll(POLLOUT) khi day: dang cho
+[TC12]   ok   doc 1 byte -> poll() thuc day, revents=0x4
+[TC12]   ok   poll(POLLIN) khi rong: dang cho
+[TC12]   ok   ghi 1 byte -> poll() thuc day, revents=0x1
+[TC12]   ok   rong va khong con writer: revents=0x10 (POLLHUP, khong POLLIN)
+[TC12] PASS
+[TC12] => PASS
+
+================ TC13: Hai thiet bi doc lap (buffer, lock, wait queue rieng) ================
+[TC13] Dac ta Cau truc 3: moi thiet bi co ring buffer, lock, wait queue rieng; capacity mac dinh 4096
+[TC13]   ok   tham so capacity = 4096
+[TC13]   ok   sbpipe0 nhan dung 4096 byte roi day
+[TC13]   ok   sbpipe1 van rong khi sbpipe0 day
+[TC13]   ok   sbpipe1 van nhan duoc 4096 byte (buffer rieng)
+[TC13]   ok   doc lai: moi thiet bi tra dung du lieu cua minh (4096/4096 byte)
+[TC13]   ok   reader ngu tren sbpipe1 khong bi danh thuc boi du lieu ghi vao sbpipe0
+[TC13]   ok   ghi vao sbpipe1 -> reader cua sbpipe1 thuc day
+[TC13]   ok   du lieu "dev0" van nam o sbpipe0
+[TC13] PASS
+[TC13] => PASS
+
+================ TC14: rmmod khi con file mo; go module sach; tham so capacity ================
+  ok   rmmod khi /dev/sbpipe0 con mo bi tu choi: "rmmod: ERROR: Module sbpipe is in use"
+  ok   module van nap, so tham chieu = 2
+  ok   dong file roi rmmod sbpipe thanh cong
+  ok   khong con /dev/sbpipe0, /dev/sbpipe1
+  ok   khong con /sys/class/sbpipe
+  ok   khong con dong sbpipe trong /proc/devices (da tra so hieu)
+  ok   khong con /sys/module/sbpipe
+  ok   kmemleak: 0 vung nho bi ro ri sau khi go module
+  ok   insmod capacity=10 (< 64) bi tu choi: "insmod: ERROR: could not insert module /mnt/build/spinsleep/sbpipe.ko: Invalid parameters"
+  ok   nap that bai khong de lai node, class hay so hieu
+  ok   insmod capacity=128
+[TC14]   ok   sysfs: capacity = 128
+[TC14]   ok   sbpipe0 chua dung 128 byte, doc lai 128 byte
+[TC14]   ok   sbpipe1 chua dung 128 byte, doc lai 128 byte
+  ok   rmmod
+  ok   nap lai voi capacity mac dinh cho cac test sau
+[TC14] => PASS
+
+================ TC15: Stress 4 ghi + 4 doc tren moi thiet bi, 60s ================
+  [sbpipe0] sbstress: dev=/dev/sbpipe0 writers=4 readers=4 record=64 byte time=60s mode=blocking
+  [sbpipe0]   t= 10s  da doc 229189 ban ghi
+  [sbpipe0]   t= 20s  da doc 451311 ban ghi
+  [sbpipe0]   t= 30s  da doc 658653 ban ghi
+  [sbpipe0]   t= 40s  da doc 866814 ban ghi
+  [sbpipe0]   t= 50s  da doc 1074835 ban ghi
+  [sbpipe0]   t= 60s  da doc 1309769 ban ghi
+  [sbpipe0]   ket qua: ghi 1309837 ban ghi, doc 1309837 ban ghi (83829568 byte) trong 60.2 s
+  [sbpipe0]     writer 0: 327686 ban ghi
+  [sbpipe0]     writer 1: 331326 ban ghi
+  [sbpipe0]     writer 2: 328064 ban ghi
+  [sbpipe0]     writer 3: 322761 ban ghi
+  [sbpipe0]   mat=0  doc_hai_lan=0  tron_lan(hong)=0  sai_thu_tu=0  doc_le_ban_ghi=0
+  [sbpipe0]   write_ngan=0  loi_write=0  loi_read=0  khong_ro_nguon=0
+  [sbpipe0]   => PASS
+  [sbpipe1] sbstress: dev=/dev/sbpipe1 writers=4 readers=4 record=16 byte time=60s mode=blocking
+  [sbpipe1]   t= 10s  da doc 236187 ban ghi
+  [sbpipe1]   t= 20s  da doc 476983 ban ghi
+  [sbpipe1]   t= 30s  da doc 700808 ban ghi
+  [sbpipe1]   t= 40s  da doc 945219 ban ghi
+  [sbpipe1]   t= 50s  da doc 1180014 ban ghi
+  [sbpipe1]   t= 60s  da doc 1429794 ban ghi
+  [sbpipe1]   ket qua: ghi 1430026 ban ghi, doc 1430026 ban ghi (22880416 byte) trong 60.3 s
+  [sbpipe1]     writer 0: 360668 ban ghi
+  [sbpipe1]     writer 1: 355421 ban ghi
+  [sbpipe1]     writer 2: 357048 ban ghi
+  [sbpipe1]     writer 3: 356889 ban ghi
+  [sbpipe1]   mat=0  doc_hai_lan=0  tron_lan(hong)=0  sai_thu_tu=0  doc_le_ban_ghi=0
+  [sbpipe1]   write_ngan=0  loi_write=0  loi_read=0  khong_ro_nguon=0
+  [sbpipe1]   => PASS
+  ok   sbpipe0: 4 luong ghi + 4 luong doc, ban ghi 64 byte, 60s
+  ok   sbpipe1: 4 luong ghi + 4 luong doc, ban ghi 16 byte, 60s (chay song song)
+[TC15] => PASS
+
+================ TC16: Stress O_NONBLOCK + poll(), 4 ghi + 4 doc, 20s ================
+sbstress: dev=/dev/sbpipe0 writers=4 readers=4 record=32 byte time=20s mode=O_NONBLOCK+poll
+  t= 10s  da doc 191417 ban ghi
+  t= 20s  da doc 386480 ban ghi
+  ket qua: ghi 386484 ban ghi, doc 386484 ban ghi (12367488 byte) trong 20.3 s
+    writer 0: 99184 ban ghi
+    writer 1: 95064 ban ghi
+    writer 2: 95458 ban ghi
+    writer 3: 96778 ban ghi
+  mat=0  doc_hai_lan=0  tron_lan(hong)=0  sai_thu_tu=0  doc_le_ban_ghi=0
+  write_ngan=0  loi_write=0  loi_read=0  khong_ro_nguon=0
+  => PASS
+[TC16] => PASS
+
+================ TC17: Kiem tra khoa bang lockdep / DEBUG_ATOMIC_SLEEP ================
+  ok   kernel bat CONFIG_SMP
+  ok   kernel bat CONFIG_PROVE_LOCKING
+  ok   kernel bat CONFIG_DEBUG_ATOMIC_SLEEP
+  ok   kernel bat CONFIG_DEBUG_MUTEXES
+  ok   kernel bat CONFIG_DEBUG_SPINLOCK
+  ok   kernel bat CONFIG_DETECT_HUNG_TASK
+  ok   kernel bat CONFIG_KASAN
+  FAIL lockdep van hoat dong sau toan bo test: debug_locks = 0 (chua phat hien vi pham)
+  FAIL lockdep da theo doi cac khoa cua sbpipe:
+    | 0000000029b14d03 FD:    6 BD:    1 +.+.: &dev->lock
+  hung_task_timeout_secs = 20
+[TC17] => FAIL
+
+================ TC18: dmesg sach trong toan bo qua trinh; go module lan cuoi ================
+  ok   go module lan cuoi sach se
+  FAIL toan bo dmesg trong qua trinh test (4528 dong) khong co Oops/BUG/WARNING
+    | [  240.413231] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  240.421465] Call Trace:
+    | [  241.413526] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  241.417193] Call Trace:
+    | [  242.413608] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  242.422894] Call Trace:
+    | [  243.413380] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  243.423749] Call Trace:
+    | [  244.413495] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  244.419919] Call Trace:
+    | [  245.413229] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  245.417007] Call Trace:
+    | [  246.413291] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  246.420137] Call Trace:
+    | [  247.413137] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  247.423370] Call Trace:
+    | [  248.413227] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  248.419629] Call Trace:
+    | [  253.317698] BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201
+    | [  253.321142] Call Trace:
+  cac dong dmesg cua sbpipe:
+    | [  239.421621]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  240.421895]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  240.422063]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  240.422121]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  241.417838]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  241.417921]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  241.417966]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  242.423310]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  242.423385]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  242.423519]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  243.424112]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  243.424253]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  243.424300]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  244.420390]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  244.420471]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  244.420530]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  245.417693]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  245.417790]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  245.417850]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  246.420611]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  246.420690]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  246.420734]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  247.423756]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  247.423863]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  247.423907]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  248.420202]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  248.420303]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  248.420352]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  253.321592]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  253.321673]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  259.700388]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  259.700506]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  264.626813]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  264.627018]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  269.221453]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  269.221751]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  270.344011]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  270.344213]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  274.891393]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  274.891842]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  275.997152]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  275.997242]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  280.837868]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  280.838101]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  287.182324]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  287.182452]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  289.028259]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  289.028346]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  294.107489]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  294.107669]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  298.303703]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  298.303830]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  303.750199]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  303.750325]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  309.173391]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  309.173577]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  315.073861] sbpipe: unloaded
+    | [  346.782879] sbpipe: capacity=10 khong hop le (can 64..1048576)
+    | [  347.756415] sbpipe: bien the loi co y: SPIN_SLEEP
+    | [  347.757005] sbpipe: loaded: major=248, 2 devices, capacity=128
+    | [  348.971765]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  348.971844]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  349.487339] sbpipe: unloaded
+    | [  350.251653] sbpipe: bien the loi co y: SPIN_SLEEP
+    | [  350.252720] sbpipe: loaded: major=248, 2 devices, capacity=4096
+    | [  354.385371]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  354.385517]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  355.388766]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  355.388895]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  356.380311]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  356.380403]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  357.378253]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  357.378741]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  358.380418]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  358.380505]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  359.391502]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  359.391659]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  360.375985]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  360.376082]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  361.382282]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  361.382409]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  362.391679]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  362.391790]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  363.387323]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  363.387405]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  364.388727]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  364.388860]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  365.385622]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  365.385717]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  366.387637]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  366.387839]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  367.386612]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  367.386783]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  368.377773]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  368.377907]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  369.379894]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  369.380098]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  370.378081]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  370.378184]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  371.378710]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  371.378810]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  372.381147]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  372.381250]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  373.383625]  sbpipe_write+0x452/0x6b0 [sbpipe]
+    | [  373.383711]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  374.386733]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  374.386818]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  375.385369]  sbpipe_write+0x452/0x6b0 [sbpipe]
+    | [  375.385538]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  376.391179]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  376.391465]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  377.383478]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  377.383608]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  378.384449]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  378.384580]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  379.389499]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  379.389591]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  380.386031]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  380.386114]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  381.392878]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  381.393241]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  382.382700]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  382.382783]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  383.382496]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  383.382583]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  384.390900]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  384.391151]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  385.389758]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  385.389856]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  386.386582]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  386.386707]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  387.397749]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  387.397840]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  388.386320]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  388.386424]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  389.386486]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  389.386715]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  390.386994]  sbpipe_read+0x4b0/0x730 [sbpipe]
+    | [  390.387078]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  391.384562]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  391.384703]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  392.390799]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  392.391216]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  393.396272]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  393.396411]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  394.398070]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  394.398207]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  395.399136]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  395.399338]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  396.394093]  sbpipe_write+0x452/0x6b0 [sbpipe]
+    | [  396.394234]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  397.388556]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  397.388682]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  398.386888]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  398.387017]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  399.391768]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  399.391870]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  400.389040]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  400.389187]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  401.390436]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  401.390733]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  402.391788]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  402.391875]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  403.388531]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  403.388635]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  404.399209]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  404.399351]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  405.387483]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  405.387602]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  406.400742]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  406.400833]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  407.394984]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  407.395111]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  408.392763]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  408.392853]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  409.394359]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  409.394443]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  410.394080]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  410.394186]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  411.398943]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  411.399033]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  412.395116]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  412.395247]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  413.392786]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  413.392886]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  414.387372]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  414.387470]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  419.721330]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  419.721419]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  420.726680]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  420.726761]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  421.725352]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  421.725442]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  422.733921]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  422.734050]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  423.733101]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  423.733313]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  424.732733]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  424.732813]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  425.736233]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  425.736340]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  426.729739]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  426.729930]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  427.724234]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  427.724328]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  428.737757]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  428.737846]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  429.724214]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  429.724322]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  430.724323]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  430.724428]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  431.733677]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  431.733929]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  432.732826]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  432.732929]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  433.735766]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  433.735864]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  434.724075]  sbpipe_read+0x464/0x730 [sbpipe]
+    | [  434.724177]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  435.726033]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  435.726311]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  436.734695]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  436.734801]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  437.727137]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  437.727220]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  438.722403]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  438.722614]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  439.727932]  sbpipe_write+0x403/0x6b0 [sbpipe]
+    | [  439.728152]  ? __pfx_sbpipe_write+0x10/0x10 [sbpipe]
+    | [  449.958970] sbpipe: unloaded
+[TC18] => FAIL
+
+======================== TONG KET ========================
+  TC00  PASS  Moi truong kiem thu (nhieu CPU)
+  TC01  PASS  Nap module: 2 thiet bi, major dong, cdev/class/device
+  TC02  PASS  Thiet bi luong: lseek/pread/pwrite -> ESPIPE
+  TC03  FAIL  read() co du lieu: FIFO, toi da so byte yeu cau
+  TC04  PASS  read() rong, con writer: ngu den khi co du lieu
+  TC05  PASS  read() rong, khong con writer: tra ve 0
+  TC06  PASS  write() con cho: luu nhieu nhat, tra ve so byte da luu
+  TC07  PASS  write() khi day: ngu den khi co cho trong
+  TC08  PASS  write() <= 64 byte: nguyen tu, khong ghi mot phan
+  TC09  PASS  O_NONBLOCK: -EAGAIN thay vi ngu
+  TC10  FAIL  Tin hieu khi dang ngu: -ERESTARTSYS
+  TC11  PASS  Con tro user khong hop le: -EFAULT, buffer khong doi
+  TC12  PASS  poll(): POLLIN khi co du lieu, POLLOUT khi con cho
+  TC13  PASS  Hai thiet bi doc lap (buffer, lock, wait queue rieng)
+  TC14  PASS  rmmod khi con file mo; go module sach; tham so capacity
+  TC15  PASS  Stress 4 ghi + 4 doc tren moi thiet bi, 60s
+  TC16  PASS  Stress O_NONBLOCK + poll(), 4 ghi + 4 doc, 20s
+  TC17  FAIL  Kiem tra khoa bang lockdep / DEBUG_ATOMIC_SLEEP
+  TC18  FAIL  dmesg sach trong toan bo qua trinh; go module lan cuoi
+  Ket qua: 15/19 test case PASS

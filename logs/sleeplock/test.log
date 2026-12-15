@@ -1,0 +1,453 @@
+sbpipe test suite - 2026-12-15 02:36:27
+module : /mnt/build/sleeplock/sbpipe.ko
+log    : /mnt/logs/sleeplock
+
+================ TC00: Moi truong kiem thu (nhieu CPU) ================
+  uname -r : 7.0.14-edu-dbg
+  CPU      : 4 x QEMU TCG CPU version 2.5+
+  RAM      : 1664204 kB
+  OS       : Ubuntu 24.04 LTS
+  cmdline  : root=/dev/vda ro console=ttyS0 loglevel=4 panic=5 no5lvl init=/bin/bash -- -c "mount -t proc proc /proc; mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 proj /mnt && exec /bin/bash /mnt/vm/guest_init.sh"
+  ok   may ao co 4 CPU (khong kiem thu tren may mot CPU)
+  ok   dmesg luc boot khong co canh bao (truoc khi nap sbpipe)
+  ok   lockdep dang hoat dong truoc khi test (debug_locks = 1)
+[TC00] => PASS
+
+================ TC01: Nap module: 2 thiet bi, major dong, cdev/class/device ================
+  insmod /mnt/build/sleeplock/sbpipe.ko
+    | [   79.074565] sbpipe: bien the loi co y: SLEEP_LOCKED
+    | [   79.075052] sbpipe: loaded: major=248, 2 devices, capacity=4096
+    crw-rw-rw- 1 root root 248, 0 Dec 15 02:36 /dev/sbpipe0
+    crw-rw-rw- 1 root root 248, 1 Dec 15 02:36 /dev/sbpipe1
+  ok   /dev/sbpipe0 va /dev/sbpipe1 duoc tao tu dong, la character device
+  ok   cung major 248, minor lan luot 0 va 1
+  ok   /proc/devices: "248 sbpipe"
+  ok   major 248 nam trong vung cap phat dong (234-254, 384-511)
+  ok   class sbpipe trong sysfs: sbpipe0 -> 248:0, sbpipe1 -> 248:1
+  ok   tham so capacity mac dinh = 4096
+[TC01] => PASS
+
+================ TC02: Thiet bi luong: lseek/pread/pwrite -> ESPIPE ================
+[TC02] Dac ta Cau truc 4: open() goi stream_open(), lseek() tra ve ESPIPE
+[TC02]   ok   lseek(fd, 0, SEEK_SET) = -1, errno = ESPIPE
+[TC02]   ok   lseek(fd, 5, SEEK_CUR) = -1, errno = ESPIPE
+[TC02]   ok   lseek(fd, 0, SEEK_END) = -1, errno = ESPIPE
+[TC02]   ok   pwrite(fd, buf, 1, 0) = -1, errno = ESPIPE
+[TC02]   ok   pread(fd, buf, 1, 0) = -1, errno = ESPIPE
+[TC02]   ok   buffer van rong sau cac loi goi tren (read -> EAGAIN)
+[TC02] PASS
+[TC02] => PASS
+
+================ TC03: read() co du lieu: FIFO, toi da so byte yeu cau ================
+[TC03] Dac ta R1: read() co du lieu -> toi da so byte yeu cau, byte cu nhat truoc, xoa khoi buffer
+[TC03]   ok   write("ABCDEFGHIJ", 10) = 10
+[TC03]   ok   read(4) = 4, nhan "ABCD"
+[TC03]   ok   read(100) = 6, nhan "EFGHIJ" (chi con 6 byte)
+[TC03]   ok   read(1) tiep theo -> EAGAIN: byte da doc da bi xoa
+[TC03]   ok   truyen 12411 byte (> 3 vong ring buffer), doc lai 12411 byte, sai 0 byte
+[TC03] PASS
+[TC03] => PASS
+
+================ TC04: read() rong, con writer: ngu den khi co du lieu ================
+[TC04] Dac ta R2: read() buffer rong, con tien trinh ghi -> ngu cho den khi co du lieu
+[TC04]   ok   sau 500 ms read() chua tra ve, thread o trang thai S (wchan=sbpipe_read)
+  !! qua 60 s chua ket thuc (nghi bi treo). Trang thai cac thread:
+    pid 187 tid 187 (sbtest) state=S wchan=sbpipe_write
+      [<0>] sbpipe_write+0xca/0x5e0 [sbpipe]
+      [<0>] vfs_write+0x1c2/0x1090
+      [<0>] ksys_write+0x17c/0x1c0
+      [<0>] do_syscall_64+0x114/0x610
+      [<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+    pid 187 tid 192 (sbtest) state=S wchan=sbpipe_read
+      [<0>] sbpipe_read+0x2b2/0x650 [sbpipe]
+      [<0>] vfs_read+0x16c/0xb70
+      [<0>] ksys_read+0x17c/0x1c0
+      [<0>] do_syscall_64+0x114/0x610
+      [<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[TC04] => FAIL
+
+================ TC05: read() rong, khong con writer: tra ve 0 ================
+[TC05] Dac ta R3: read() buffer rong, khong con tien trinh ghi -> tra ve 0 (het file)
+[TC05]   ok   khong co writer nao: read() = 0 ngay lap tuc
+[TC05]   ok   co writer: reader dang ngu (state=S)
+  !! qua 60 s chua ket thuc (nghi bi treo). Trang thai cac thread:
+    pid 687 tid 687 (sbtest) state=D wchan=sbpipe_release
+      [<0>] sbpipe_release+0x3c/0x150 [sbpipe]
+      [<0>] __fput+0x36d/0xaa0
+      [<0>] fput_close_sync+0xe0/0x190
+      [<0>] __x64_sys_close+0x78/0xd0
+      [<0>] do_syscall_64+0x114/0x610
+      [<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+    pid 687 tid 693 (sbtest) state=S wchan=sbpipe_read
+      [<0>] sbpipe_read+0x2b2/0x650 [sbpipe]
+      [<0>] vfs_read+0x16c/0xb70
+      [<0>] ksys_read+0x17c/0x1c0
+      [<0>] do_syscall_64+0x114/0x610
+      [<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[TC05] dmesg xuat hien canh bao trong luc chay test:
+    | [  375.891693] INFO: task sbtest:687 blocked for more than 20 seconds.
+    | [  375.905668] Call Trace:
+    | [  375.919181] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+    | [  375.922652] Call Trace:
+    | [  396.370668] INFO: task sbtest:687 blocked for more than 40 seconds.
+    | [  396.373508] Call Trace:
+    | [  396.378253] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+    | [  396.379038] Call Trace:
+    | [  416.851173] INFO: task sbtest:687 blocked for more than 61 seconds.
+    | [  416.855106] Call Trace:
+    | [  416.862955] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+    | [  416.864071] Call Trace:
+    | [  437.332245] INFO: task sbtest:687 blocked for more than 81 seconds.
+    | [  437.336118] Call Trace:
+    | [  437.341346] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+    | [  437.342002] Call Trace:
+    | [  457.811048] INFO: task sbtest:687 blocked for more than 102 seconds.
+    | [  457.816329] Call Trace:
+    | [  457.823071] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+    | [  457.826504] Call Trace:
+[TC05] => FAIL
+
+================ TC06: write() con cho: luu nhieu nhat, tra ve so byte da luu ================
+[TC06] Dac ta R4: write() con cho trong -> luu nhieu byte nhat co the, tra ve so byte da luu
+[TC06]   ok   buffer rong: write(1000) = 1000
+[TC06]   ok   ghi them 2996 byte, buffer con dung 100 byte trong
+[TC06]   ok   fd blocking, con 100 byte trong: write(300) = 100
+[TC06]   ok   write() tra ve ngay (0 ms), khong ngu khi con cho
+[TC06]   ok   doc lai 4096 byte = capacity, dung noi dung va thu tu
+[TC06] PASS
+[TC06] => PASS
+
+================ TC07: write() khi day: ngu den khi co cho trong ================
+[TC07] Dac ta R5: write() khi buffer day -> ngu cho den khi tien trinh doc giai phong cho
+[TC07]   ok   lam day buffer: 4096 byte
+[TC07]   ok   write(100) khi day: chua tra ve sau 500 ms, state=S (wchan=sbpipe_write)
+  !! qua 60 s chua ket thuc (nghi bi treo). Trang thai cac thread:
+    pid 1193 tid 1193 (sbtest) state=S wchan=sbpipe_read
+      [<0>] sbpipe_read+0x10c/0x650 [sbpipe]
+      [<0>] vfs_read+0x16c/0xb70
+      [<0>] ksys_read+0x17c/0x1c0
+      [<0>] do_syscall_64+0x114/0x610
+      [<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+    pid 1193 tid 1198 (sbtest) state=S wchan=sbpipe_write
+      [<0>] sbpipe_write+0x214/0x5e0 [sbpipe]
+      [<0>] vfs_write+0x1c2/0x1090
+      [<0>] ksys_write+0x17c/0x1c0
+      [<0>] do_syscall_64+0x114/0x610
+      [<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[TC07] => FAIL
+
+================ TC08: write() <= 64 byte: nguyen tu, khong ghi mot phan ================
+[TC08] Dac ta R6: write() toi da 64 byte -> luu toan bo mot lan, khong bao gio ghi mot phan
+[TC08]   ok   con 30 byte trong, write(64) = -1 (EAGAIN), khong ghi 30 byte
+[TC08]   ok   con 30 byte trong, write(31) = -1 (EAGAIN)
+[TC08]   ok   con 30 byte trong, write(65) = 30: khoi > 64 byte duoc phep ghi mot phan
+[TC08]   ok   buffer chi chua du lieu cu + 30 byte cua write(65)
+[TC08]   ok   con 30 byte trong: write(64) dang ngu
+  !! qua 60 s chua ket thuc (nghi bi treo). Trang thai cac thread:
+    pid 1681 tid 1681 (sbtest) state=S wchan=sbpipe_read
+      [<0>] sbpipe_read+0x10c/0x650 [sbpipe]
+      [<0>] vfs_read+0x16c/0xb70
+      [<0>] ksys_read+0x17c/0x1c0
+      [<0>] do_syscall_64+0x114/0x610
+      [<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+    pid 1681 tid 1686 (sbtest) state=S wchan=sbpipe_write
+      [<0>] sbpipe_write+0x214/0x5e0 [sbpipe]
+      [<0>] vfs_write+0x1c2/0x1090
+      [<0>] ksys_write+0x17c/0x1c0
+      [<0>] do_syscall_64+0x114/0x610
+      [<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[TC08] => FAIL
+
+================ TC09: O_NONBLOCK: -EAGAIN thay vi ngu ================
+[TC09] Dac ta R7: mo voi O_NONBLOCK va le ra phai ngu -> tra ve -EAGAIN
+[TC09]   ok   read() khi rong (con writer) = -1, errno = EAGAIN
+[TC09]   ok   tra ve ngay sau 2 ms
+[TC09]   ok   write(1) khi day = -1, errno = EAGAIN
+[TC09]   ok   write(100) khi day = -1, errno = EAGAIN
+[TC09]   ok   fcntl(F_SETFL, O_NONBLOCK) roi write() = -1, errno = EAGAIN
+[TC09]   ok   du lieu khong doi: doc lai 4096 byte
+[TC09]   ok   rong va khong con writer: read() non-blocking = 0 (het file, khong phai EAGAIN)
+[TC09] PASS
+[TC09] => PASS
+
+================ TC10: Tin hieu khi dang ngu: -ERESTARTSYS ================
+[TC10] Dac ta R8: read()/write() dang ngu nhan tin hieu -> -ERESTARTSYS
+[TC10]   ok   [read] tien trinh con dang ngu trong read() (state=S)
+[TC10]   ok   [read] SIGUSR1 -> read() = -1, errno = EINTR (exit=0)
+[TC10]   ok   [read, SA_RESTART] tien trinh con dang ngu trong read() (state=S)
+[TC10]   ok   [read, SA_RESTART] sau SIGUSR1 read() duoc goi lai va ngu tiep (state=S)
+  !! qua 60 s chua ket thuc (nghi bi treo). Trang thai cac thread:
+    pid 2180 tid 2180 (sbtest) state=S wchan=sbpipe_write
+      [<0>] sbpipe_write+0xca/0x5e0 [sbpipe]
+      [<0>] vfs_write+0x1c2/0x1090
+      [<0>] ksys_write+0x17c/0x1c0
+      [<0>] do_syscall_64+0x114/0x610
+      [<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+    pid 2187 tid 2187 (sbtest) state=S wchan=sbpipe_read
+      [<0>] sbpipe_read+0x2b2/0x650 [sbpipe]
+      [<0>] vfs_read+0x16c/0xb70
+      [<0>] ksys_read+0x17c/0x1c0
+      [<0>] do_syscall_64+0x114/0x610
+      [<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[TC10] => FAIL
+
+================ TC11: Con tro user khong hop le: -EFAULT, buffer khong doi ================
+[TC11] Dac ta R9: con tro user khong hop le -> -EFAULT, buffer khong thay doi
+[TC11]   ok   write(con tro 0x1, 10) = -1, errno = EFAULT
+[TC11]   ok   write(NULL, 10) = -1, errno = EFAULT
+[TC11]   ok   write(10 byte hop le + 30 byte hong, 40) = -1, errno = EFAULT
+[TC11]   ok   write(10 byte hop le + 190 byte hong, 200) = -1, errno = EFAULT
+[TC11]   ok   buffer van chi co "HELLO" (5 byte)
+[TC11]   ok   read(con tro 0x1, 5) = -1, errno = EFAULT
+[TC11]   ok   read(NULL, 5) = -1, errno = EFAULT
+[TC11]   ok   read(64) vao vung 10 byte hop le + 54 byte hong = -1, EFAULT
+[TC11]   ok   64 byte van con nguyen trong buffer (64 byte)
+[TC11]   ok   quet 4096 vi tri head: write() con tro hong luon EFAULT va khong luu byte nao (0 loi)
+[TC11]   ok   quet 4096 vi tri tail: read() con tro hong luon EFAULT va khong mat byte nao (0 loi)
+[TC11] PASS
+[TC11] => PASS
+
+================ TC12: poll(): POLLIN khi co du lieu, POLLOUT khi con cho ================
+[TC12] Dac ta R10: poll() bao doc duoc khi co du lieu, ghi duoc khi con cho trong
+[TC12]   ok   buffer rong: reader revents=0x0 (khong POLLIN), writer revents=0x4 (POLLOUT)
+[TC12]   ok   co 10 byte: POLLIN=1, POLLOUT=1
+[TC12]   ok   buffer day: POLLIN=1, POLLOUT=0
+[TC12]   ok   poll(POLLOUT) khi day: dang cho
+[TC12]   ok   doc 1 byte -> poll() thuc day, revents=0x4
+[TC12]   ok   poll(POLLIN) khi rong: dang cho
+[TC12]   ok   ghi 1 byte -> poll() thuc day, revents=0x1
+[TC12]   ok   rong va khong con writer: revents=0x10 (POLLHUP, khong POLLIN)
+[TC12] PASS
+[TC12] => PASS
+
+================ TC13: Hai thiet bi doc lap (buffer, lock, wait queue rieng) ================
+[TC13] Dac ta Cau truc 3: moi thiet bi co ring buffer, lock, wait queue rieng; capacity mac dinh 4096
+[TC13]   ok   tham so capacity = 4096
+[TC13]   ok   sbpipe0 nhan dung 4096 byte roi day
+[TC13]   ok   sbpipe1 van rong khi sbpipe0 day
+[TC13]   ok   sbpipe1 van nhan duoc 4096 byte (buffer rieng)
+[TC13]   ok   doc lai: moi thiet bi tra dung du lieu cua minh (4096/4096 byte)
+[TC13]   ok   reader ngu tren sbpipe1 khong bi danh thuc boi du lieu ghi vao sbpipe0
+  !! qua 60 s chua ket thuc (nghi bi treo). Trang thai cac thread:
+    pid 2704 tid 2704 (sbtest) state=S wchan=sbpipe_write
+      [<0>] sbpipe_write+0xca/0x5e0 [sbpipe]
+      [<0>] vfs_write+0x1c2/0x1090
+      [<0>] ksys_write+0x17c/0x1c0
+      [<0>] do_syscall_64+0x114/0x610
+      [<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+    pid 2704 tid 2709 (sbtest) state=S wchan=sbpipe_read
+      [<0>] sbpipe_read+0x2b2/0x650 [sbpipe]
+      [<0>] vfs_read+0x16c/0xb70
+      [<0>] ksys_read+0x17c/0x1c0
+      [<0>] do_syscall_64+0x114/0x610
+      [<0>] entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[TC13] => FAIL
+
+================ TC14: rmmod khi con file mo; go module sach; tham so capacity ================
+  ok   rmmod khi /dev/sbpipe0 con mo bi tu choi: "rmmod: ERROR: Module sbpipe is in use"
+  ok   module van nap, so tham chieu = 2
+  ok   dong file roi rmmod sbpipe thanh cong
+  ok   khong con /dev/sbpipe0, /dev/sbpipe1
+  ok   khong con /sys/class/sbpipe
+  ok   khong con dong sbpipe trong /proc/devices (da tra so hieu)
+  ok   khong con /sys/module/sbpipe
+  ok   kmemleak: 0 vung nho bi ro ri sau khi go module
+  ok   insmod capacity=10 (< 64) bi tu choi: "insmod: ERROR: could not insert module /mnt/build/sleeplock/sbpipe.ko: Invalid parameters"
+  ok   nap that bai khong de lai node, class hay so hieu
+  ok   insmod capacity=128
+[TC14]   ok   sysfs: capacity = 128
+[TC14]   ok   sbpipe0 chua dung 128 byte, doc lai 128 byte
+[TC14]   ok   sbpipe1 chua dung 128 byte, doc lai 128 byte
+  ok   rmmod
+  ok   nap lai voi capacity mac dinh cho cac test sau
+[TC14] => PASS
+
+================ TC15: Stress 4 ghi + 4 doc tren moi thiet bi, 60s ================
+  [sbpipe0] sbstress: dev=/dev/sbpipe0 writers=4 readers=4 record=64 byte time=60s mode=blocking
+  [sbpipe0]   t= 10s  da doc 56 ban ghi
+  [sbpipe0]   t= 20s  da doc 56 ban ghi
+  [sbpipe0]   t= 30s  da doc 56 ban ghi
+  [sbpipe0]   t= 40s  da doc 56 ban ghi
+  [sbpipe0]   t= 50s  da doc 56 ban ghi
+  [sbpipe0]   t= 60s  da doc 56 ban ghi
+  [sbpipe0]   LOI: 4 writer va 4 reader khong ket thuc sau 30 giay (treo)
+  [sbpipe0]   ket qua: ghi 0 ban ghi, doc 56 ban ghi (3584 byte) trong 90.4 s
+  [sbpipe0]     writer 0: 0 ban ghi
+  [sbpipe0]     writer 1: 0 ban ghi
+  [sbpipe0]     writer 2: 0 ban ghi
+  [sbpipe0]     writer 3: 0 ban ghi
+  [sbpipe0]   mat=0  doc_hai_lan=0  tron_lan(hong)=0  sai_thu_tu=0  doc_le_ban_ghi=0
+  [sbpipe0]   write_ngan=0  loi_write=0  loi_read=0  khong_ro_nguon=56
+  [sbpipe0]   => FAIL
+  [sbpipe1] sbstress: dev=/dev/sbpipe1 writers=4 readers=4 record=16 byte time=60s mode=blocking
+  [sbpipe1]   t= 10s  da doc 144 ban ghi
+  [sbpipe1]   t= 20s  da doc 144 ban ghi
+  [sbpipe1]   t= 30s  da doc 144 ban ghi
+  [sbpipe1]   t= 40s  da doc 144 ban ghi
+  [sbpipe1]   t= 50s  da doc 144 ban ghi
+  [sbpipe1]   t= 60s  da doc 144 ban ghi
+  [sbpipe1]   LOI: 4 writer va 4 reader khong ket thuc sau 30 giay (treo)
+  [sbpipe1]   ket qua: ghi 0 ban ghi, doc 144 ban ghi (2304 byte) trong 90.4 s
+  [sbpipe1]     writer 0: 0 ban ghi
+  [sbpipe1]     writer 1: 0 ban ghi
+  [sbpipe1]     writer 2: 0 ban ghi
+  [sbpipe1]     writer 3: 0 ban ghi
+  [sbpipe1]   mat=0  doc_hai_lan=0  tron_lan(hong)=0  sai_thu_tu=0  doc_le_ban_ghi=0
+  [sbpipe1]   write_ngan=0  loi_write=0  loi_read=0  khong_ro_nguon=144
+  [sbpipe1]   => FAIL
+  FAIL sbpipe0: 4 luong ghi + 4 luong doc, ban ghi 64 byte, 60s
+  FAIL sbpipe1: 4 luong ghi + 4 luong doc, ban ghi 16 byte, 60s (chay song song)
+[TC15] => FAIL
+
+================ TC16: Stress O_NONBLOCK + poll(), 4 ghi + 4 doc, 20s ================
+sbstress: dev=/dev/sbpipe0 writers=4 readers=4 record=32 byte time=20s mode=O_NONBLOCK+poll
+  t= 10s  da doc 109649 ban ghi
+  t= 20s  da doc 224284 ban ghi
+  ket qua: ghi 224285 ban ghi, doc 224285 ban ghi (7177120 byte) trong 20.5 s
+    writer 0: 55291 ban ghi
+    writer 1: 55837 ban ghi
+    writer 2: 55742 ban ghi
+    writer 3: 57415 ban ghi
+  mat=0  doc_hai_lan=0  tron_lan(hong)=0  sai_thu_tu=0  doc_le_ban_ghi=0
+  write_ngan=0  loi_write=0  loi_read=0  khong_ro_nguon=0
+  => PASS
+[TC16] => PASS
+
+================ TC17: Kiem tra khoa bang lockdep / DEBUG_ATOMIC_SLEEP ================
+  ok   kernel bat CONFIG_SMP
+  ok   kernel bat CONFIG_PROVE_LOCKING
+  ok   kernel bat CONFIG_DEBUG_ATOMIC_SLEEP
+  ok   kernel bat CONFIG_DEBUG_MUTEXES
+  ok   kernel bat CONFIG_DEBUG_SPINLOCK
+  ok   kernel bat CONFIG_DETECT_HUNG_TASK
+  ok   kernel bat CONFIG_KASAN
+  ok   lockdep van hoat dong sau toan bo test: debug_locks = 1 (chua phat hien vi pham)
+  ok   lockdep da theo doi cac khoa cua sbpipe:
+    | 000000007391199d FD:    7 BD:    1 +.+.: &dev->lock
+    | 000000005ba85551 FD:    8 BD:    2 ....: &dev->readq
+    |  -> [000000005ba85551] &dev->readq
+    | 00000000dc149010 FD:    8 BD:    1 ....: &dev->writeq
+  hung_task_timeout_secs = 20
+[TC17] => PASS
+
+================ TC18: dmesg sach trong toan bo qua trinh; go module lan cuoi ================
+  ok   go module lan cuoi sach se
+  FAIL toan bo dmesg trong qua trinh test (757 dong) khong co Oops/BUG/WARNING
+    | [  375.891693] INFO: task sbtest:687 blocked for more than 20 seconds.
+    | [  375.905668] Call Trace:
+    | [  375.919181] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+    | [  375.922652] Call Trace:
+    | [  396.370668] INFO: task sbtest:687 blocked for more than 40 seconds.
+    | [  396.373508] Call Trace:
+    | [  396.378253] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+    | [  396.379038] Call Trace:
+    | [  416.851173] INFO: task sbtest:687 blocked for more than 61 seconds.
+    | [  416.855106] Call Trace:
+    | [  416.862955] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+    | [  416.864071] Call Trace:
+    | [  437.332245] INFO: task sbtest:687 blocked for more than 81 seconds.
+    | [  437.336118] Call Trace:
+    | [  437.341346] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+    | [  437.342002] Call Trace:
+    | [  457.811048] INFO: task sbtest:687 blocked for more than 102 seconds.
+    | [  457.816329] Call Trace:
+    | [  457.823071] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+    | [  457.826504] Call Trace:
+  cac dong dmesg cua sbpipe:
+    | [   78.941313] sbpipe: loading out-of-tree module taints kernel.
+    | [   79.074565] sbpipe: bien the loi co y: SLEEP_LOCKED
+    | [   79.075052] sbpipe: loaded: major=248, 2 devices, capacity=4096
+    | [  375.909664]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  375.911634]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  375.912247]  sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  375.924504]  sbpipe_read+0x2b2/0x650 [sbpipe]
+    | [  375.925055]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  375.935505]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  375.936411]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+    | [  396.375124]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  396.376240]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  396.376375]  sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  396.379958]  sbpipe_read+0x2b2/0x650 [sbpipe]
+    | [  396.380103]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  396.383285]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  396.383588]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+    | [  416.859037]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  416.860530]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  416.860846]  sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  416.865200]  sbpipe_read+0x2b2/0x650 [sbpipe]
+    | [  416.865408]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  416.869157]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  416.869486]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+    | [  437.337997]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  437.339004]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  437.339114]  sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  437.342757]  sbpipe_read+0x2b2/0x650 [sbpipe]
+    | [  437.342911]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  437.346731]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  437.348606]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+    | [  457.818187]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  457.819365]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  457.819479]  sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  457.828065]  sbpipe_read+0x2b2/0x650 [sbpipe]
+    | [  457.828271]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  457.832195]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  457.832568]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+    | [  478.295435]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  478.296255]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  478.296349]  sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  478.299940]  sbpipe_read+0x2b2/0x650 [sbpipe]
+    | [  478.300087]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  478.304456]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  478.304930]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+    | [  498.774987]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  498.776004]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  498.776124]  sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  498.782473]  sbpipe_read+0x2b2/0x650 [sbpipe]
+    | [  498.783036]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  498.788436]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  498.789008]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+    | [  519.256429]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  519.257903]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  519.258069]  sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  519.263415]  sbpipe_read+0x2b2/0x650 [sbpipe]
+    | [  519.263649]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  519.267683]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  519.268503]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+    | [  539.741610]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  539.742866]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  539.742973]  sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  539.747974]  sbpipe_read+0x2b2/0x650 [sbpipe]
+    | [  539.748153]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+    | [  539.752388]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+    | [  539.753081]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+    | [ 1463.059315] sbpipe: unloaded
+    | [ 1500.941939] sbpipe: capacity=10 khong hop le (can 64..1048576)
+    | [ 1502.529490] sbpipe: bien the loi co y: SLEEP_LOCKED
+    | [ 1502.529887] sbpipe: loaded: major=248, 2 devices, capacity=128
+    | [ 1505.723921] sbpipe: unloaded
+    | [ 1506.847559] sbpipe: bien the loi co y: SLEEP_LOCKED
+    | [ 1506.848043] sbpipe: loaded: major=248, 2 devices, capacity=4096
+    | [ 1643.545515] sbpipe: unloaded
+[TC18] => FAIL
+
+======================== TONG KET ========================
+  TC00  PASS  Moi truong kiem thu (nhieu CPU)
+  TC01  PASS  Nap module: 2 thiet bi, major dong, cdev/class/device
+  TC02  PASS  Thiet bi luong: lseek/pread/pwrite -> ESPIPE
+  TC03  PASS  read() co du lieu: FIFO, toi da so byte yeu cau
+  TC04  FAIL  read() rong, con writer: ngu den khi co du lieu
+  TC05  FAIL  read() rong, khong con writer: tra ve 0
+  TC06  PASS  write() con cho: luu nhieu nhat, tra ve so byte da luu
+  TC07  FAIL  write() khi day: ngu den khi co cho trong
+  TC08  FAIL  write() <= 64 byte: nguyen tu, khong ghi mot phan
+  TC09  PASS  O_NONBLOCK: -EAGAIN thay vi ngu
+  TC10  FAIL  Tin hieu khi dang ngu: -ERESTARTSYS
+  TC11  PASS  Con tro user khong hop le: -EFAULT, buffer khong doi
+  TC12  PASS  poll(): POLLIN khi co du lieu, POLLOUT khi con cho
+  TC13  FAIL  Hai thiet bi doc lap (buffer, lock, wait queue rieng)
+  TC14  PASS  rmmod khi con file mo; go module sach; tham so capacity
+  TC15  FAIL  Stress 4 ghi + 4 doc tren moi thiet bi, 60s
+  TC16  PASS  Stress O_NONBLOCK + poll(), 4 ghi + 4 doc, 20s
+  TC17  PASS  Kiem tra khoa bang lockdep / DEBUG_ATOMIC_SLEEP
+  TC18  FAIL  dmesg sach trong toan bo qua trinh; go module lan cuoi
+  Ket qua: 11/19 test case PASS

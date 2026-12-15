@@ -1,0 +1,61 @@
+# build 2026-12-15 09:01:55, KDIR=/home/quang/kbuild/linux-7.0.14-dbg (7.0.14-edu-dbg)
+# gcc (Ubuntu 14.3.0-14ubuntu1.1) 14.3.0
+## release
+make: Entering directory '/home/quang/Project_LDD/build/release'
+make -C "/home/quang/kbuild/linux-7.0.14-dbg" M="/home/quang/Project_LDD/build/release" modules
+make[1]: Entering directory '/home/quang/kbuild/linux-7.0.14-dbg'
+make[2]: Entering directory '/home/quang/Project_LDD/build/release'
+  CC [M]  sbpipe.o
+  MODPOST Module.symvers
+  CC [M]  sbpipe.mod.o
+  CC [M]  .module-common.o
+  LD [M]  sbpipe.ko
+make[2]: Leaving directory '/home/quang/Project_LDD/build/release'
+make[1]: Leaving directory '/home/quang/kbuild/linux-7.0.14-dbg'
+make: Leaving directory '/home/quang/Project_LDD/build/release'
+## nolock
+make: Entering directory '/home/quang/Project_LDD/build/nolock'
+make -C "/home/quang/kbuild/linux-7.0.14-dbg" M="/home/quang/Project_LDD/build/nolock" modules
+make[1]: Entering directory '/home/quang/kbuild/linux-7.0.14-dbg'
+make[2]: Entering directory '/home/quang/Project_LDD/build/nolock'
+  CC [M]  sbpipe.o
+  MODPOST Module.symvers
+  CC [M]  sbpipe.mod.o
+  CC [M]  .module-common.o
+  LD [M]  sbpipe.ko
+make[2]: Leaving directory '/home/quang/Project_LDD/build/nolock'
+make[1]: Leaving directory '/home/quang/kbuild/linux-7.0.14-dbg'
+make: Leaving directory '/home/quang/Project_LDD/build/nolock'
+## sleeplock
+make: Entering directory '/home/quang/Project_LDD/build/sleeplock'
+make -C "/home/quang/kbuild/linux-7.0.14-dbg" M="/home/quang/Project_LDD/build/sleeplock" modules
+make[1]: Entering directory '/home/quang/kbuild/linux-7.0.14-dbg'
+make[2]: Entering directory '/home/quang/Project_LDD/build/sleeplock'
+  CC [M]  sbpipe.o
+  MODPOST Module.symvers
+  CC [M]  sbpipe.mod.o
+  CC [M]  .module-common.o
+  LD [M]  sbpipe.ko
+make[2]: Leaving directory '/home/quang/Project_LDD/build/sleeplock'
+make[1]: Leaving directory '/home/quang/kbuild/linux-7.0.14-dbg'
+make: Leaving directory '/home/quang/Project_LDD/build/sleeplock'
+## spinsleep
+make: Entering directory '/home/quang/Project_LDD/build/spinsleep'
+make -C "/home/quang/kbuild/linux-7.0.14-dbg" M="/home/quang/Project_LDD/build/spinsleep" modules
+make[1]: Entering directory '/home/quang/kbuild/linux-7.0.14-dbg'
+make[2]: Entering directory '/home/quang/Project_LDD/build/spinsleep'
+  CC [M]  sbpipe.o
+  MODPOST Module.symvers
+  CC [M]  sbpipe.mod.o
+  CC [M]  .module-common.o
+  LD [M]  sbpipe.ko
+make[2]: Leaving directory '/home/quang/Project_LDD/build/spinsleep'
+make[1]: Leaving directory '/home/quang/kbuild/linux-7.0.14-dbg'
+make: Leaving directory '/home/quang/Project_LDD/build/spinsleep'
+## tests
+make: Entering directory '/home/quang/Project_LDD/tests'
+rm -rf bin
+mkdir -p bin
+cc -O2 -g -Wall -Wextra -Werror -Wno-unused-result -pthread -o bin/sbtest sbtest.c -static -pthread
+cc -O2 -g -Wall -Wextra -Werror -Wno-unused-result -pthread -o bin/sbstress sbstress.c -static -pthread
+make: Leaving directory '/home/quang/Project_LDD/tests'

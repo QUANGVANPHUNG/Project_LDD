@@ -1,0 +1,52 @@
+sbstress: dev=/dev/sbpipe0 writers=4 readers=4 record=64 byte time=60s mode=blocking
+  [reader 2] ban ghi hong tai byte 64 cua lan doc 384 byte
+  [reader 2] ban ghi hong tai byte 192 cua lan doc 384 byte
+  [reader 2] ban ghi hong tai byte 320 cua lan doc 384 byte
+  [reader 3] ban ghi hong tai byte 0 cua lan doc 448 byte
+  [reader 3] ban ghi hong tai byte 128 cua lan doc 448 byte
+  [reader 3] ban ghi hong tai byte 256 cua lan doc 448 byte
+  [reader 2] ban ghi (w=3, seq=23) bi doc hai lan
+  [reader 2] sai thu tu: w=3 seq=23 sau seq=31
+  [reader 1] ban ghi hong tai byte 64 cua lan doc 384 byte
+  [reader 1] sai thu tu: w=1 seq=884 sau seq=930
+  [reader 1] sai thu tu: w=0 seq=1549 sau seq=1622
+  [reader 2] sai thu tu: w=1 seq=762 sau seq=824
+  [reader 2] sai thu tu: w=1 seq=765 sau seq=826
+  [reader 0] ban ghi hong tai byte 320 cua lan doc 384 byte
+  [reader 1] sai thu tu: w=1 seq=1581 sau seq=1609
+  [reader 1] ban ghi (w=3, seq=2323) bi doc hai lan
+  [reader 2] ban ghi (w=3, seq=1882) bi doc hai lan
+  [reader 2] ban ghi (w=1, seq=2868) bi doc hai lan
+  [reader 3] ban ghi (w=3, seq=26) bi doc hai lan
+  [reader 1] ban ghi (w=3, seq=2293) bi doc hai lan
+  [reader 1] ban ghi (w=0, seq=2920) bi doc hai lan
+  [reader 1] ban ghi hong tai byte 256 cua lan doc 512 byte
+  [reader 0] ban ghi (w=2, seq=2056) bi doc hai lan
+  [reader 3] ban ghi (w=3, seq=28) bi doc hai lan
+  [reader 1] ban ghi hong tai byte 448 cua lan doc 512 byte
+  [reader 0] sai thu tu: w=2 seq=2056 sau seq=2119
+  [reader 0] sai thu tu: w=3 seq=6239 sau seq=6268
+  [reader 3] sai thu tu: w=0 seq=6561 sau seq=6602
+  [reader 3] sai thu tu: w=3 seq=7053 sau seq=7070
+  [reader 3] sai thu tu: w=2 seq=7436 sau seq=7497
+  [reader 3] ban ghi (w=3, seq=7708) bi doc hai lan
+  [reader 0] sai thu tu: w=0 seq=7275 sau seq=7308
+  [reader 0] ban ghi (w=0, seq=9213) bi doc hai lan
+  [reader 0] ban ghi (w=0, seq=9146) bi doc hai lan
+  [reader 0] ban ghi hong tai byte 64 cua lan doc 512 byte
+  [reader 0] ban ghi hong tai byte 128 cua lan doc 384 byte
+  t= 10s  da doc 1007244 ban ghi
+  t= 20s  da doc 2107551 ban ghi
+  t= 30s  da doc 3183822 ban ghi
+  t= 40s  da doc 4343272 ban ghi
+  t= 50s  da doc 5360984 ban ghi
+  t= 60s  da doc 6239726 ban ghi
+  LOI: 0 writer va 4 reader khong ket thuc sau 30 giay (treo)
+  ket qua: ghi 0 ban ghi, doc 11992704 ban ghi (767702080 byte) trong 91.5 s
+    writer 0: 0 ban ghi
+    writer 1: 0 ban ghi
+    writer 2: 0 ban ghi
+    writer 3: 0 ban ghi
+  mat=0  doc_hai_lan=10841941  tron_lan(hong)=2641  sai_thu_tu=816584  doc_le_ban_ghi=0
+  write_ngan=0  loi_write=0  loi_read=0  khong_ro_nguon=1150763
+  => FAIL

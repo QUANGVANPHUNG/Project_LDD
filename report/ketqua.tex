@@ -1,0 +1,223 @@
+% =====================================================================
+\sect{V. Kết quả kiểm thử}
+
+\subsect{1. Bản nộp}
+
+Lần chạy cuối cùng của bản nộp (\texttt{./vm/run\_in\_vm.sh release}) trên kernel
+\texttt{7.0.14-edu-dbg}, 4 CPU, đạt \textbf{19/19 test case}, script trả về 0.
+Log đầy đủ ở Phụ lục A, dmesg ở Phụ lục B.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|p{1.0cm}|p{1.1cm}|p{12.9cm}|}
+\hline
+\textbf{TC} & \textbf{KQ} & \textbf{Bằng chứng (trích từ \texttt{logs/release/test.log})} \\ \hline
+TC00 & PASS & \texttt{uname -r} = 7.0.14-edu-dbg, 4 CPU, dmesg lúc boot sạch, \texttt{debug\_locks = 1} \\ \hline
+TC01 & PASS & \texttt{crw-rw-rw- 248,0 /dev/sbpipe0}, \texttt{248,1 /dev/sbpipe1}; \texttt{/proc/devices}: \texttt{248 sbpipe}; capacity = 4096 \\ \hline
+TC02 & PASS & lseek SET/CUR/END, pread, pwrite đều \texttt{-1 ESPIPE} \\ \hline
+TC03 & PASS & \texttt{read(4)} = \texttt{"ABCD"}, \texttt{read(100)} = 6; 12411 byte qua hơn 3 vòng ring, 0 byte sai \\ \hline
+TC04 & PASS & reader ở trạng thái S, \texttt{wchan=sbpipe\_read}; ghi \texttt{"wakeup"} $\to$ \texttt{read()} = 6 \\ \hline
+TC05 & PASS & không writer: 0 ngay; writer cuối đóng $\to$ reader đang ngủ trả 0; còn 1 writer vẫn ngủ; \texttt{"XY"} rồi 0 \\ \hline
+TC06 & PASS & \texttt{write(1000)} = 1000; còn 100 byte trống: \texttt{write(300)} = 100, trả về ngay \\ \hline
+TC07 & PASS & writer ngủ (S) khi đầy; đọc 30 byte $\to$ \texttt{write(100)} = 30; nội dung đúng \\ \hline
+TC08 & PASS & còn 30 byte: \texttt{write(64)}, \texttt{write(31)} = EAGAIN, \texttt{write(65)} = 30; còn 50 byte writer vẫn ngủ, 70 byte $\to$ 64 \\ \hline
+TC09 & PASS & EAGAIN khi rỗng/đầy, trả về ngay; bật bằng \texttt{fcntl} cũng đúng; hết writer $\to$ 0 \\ \hline
+TC10 & PASS & không \texttt{SA\_RESTART}: \texttt{EINTR}, buffer giữ nguyên 4096 byte; có \texttt{SA\_RESTART}: read/write tự chạy lại và hoàn thành \\ \hline
+TC11 & PASS & 7 lời gọi với con trỏ hỏng đều \texttt{EFAULT}; quét 4096 vị trí head và tail: 0 lỗi \\ \hline
+TC12 & PASS & rỗng 0x4 (OUT), có dữ liệu IN+OUT, đầy chỉ IN; poll blocking thức dậy; hết writer 0x10 (HUP) \\ \hline
+TC13 & PASS & mỗi thiết bị giữ đúng 4096 byte của mình; reader sbpipe1 không bị sbpipe0 đánh thức \\ \hline
+TC14 & PASS & \texttt{rmmod: ERROR: Module sbpipe is in use}; sau khi đóng gỡ sạch, kmemleak 0; \texttt{capacity=10} bị từ chối; \texttt{capacity=128} đúng \\ \hline
+TC15 & PASS & sbpipe0: 806437 bản ghi 64 B, sbpipe1: 876168 bản ghi 16 B trong 60,5 s; mất = trùng = hỏng = sai thứ tự = 0 \\ \hline
+TC16 & PASS & 219796 bản ghi qua \texttt{O\_NONBLOCK}+\texttt{poll} trong 20,5 s, mọi bộ đếm lỗi = 0 \\ \hline
+TC17 & PASS & đủ tùy chọn debug; \texttt{debug\_locks = 1}; lockdep có \texttt{\&dev->lock}, \texttt{\&dev->readq}, \texttt{\&dev->writeq} \\ \hline
+TC18 & PASS & gỡ module sạch; 9 dòng dmesg trong lúc test, không dòng nào khớp mẫu lỗi \\ \hline
+\end{tabular}
+\caption{Kết quả bản nộp trên Linux 7.0.14}
+\end{table}
+
+Kết quả stress test và dmesg trong lúc chạy test:
+
+\begin{figure}[H]
+\begin{lstlisting}[style=term]
+  [sbpipe0] sbstress: dev=/dev/sbpipe0 writers=4 readers=4 record=64 byte time=60s mode=blocking
+  [sbpipe0]   ket qua: ghi 806437 ban ghi, doc 806437 ban ghi (51611968 byte) trong 60.5 s
+  [sbpipe0]   mat=0  doc_hai_lan=0  tron_lan(hong)=0  sai_thu_tu=0  doc_le_ban_ghi=0
+  [sbpipe0]   write_ngan=0  loi_write=0  loi_read=0  khong_ro_nguon=0
+  [sbpipe0]   => PASS
+  [sbpipe1] sbstress: dev=/dev/sbpipe1 writers=4 readers=4 record=16 byte time=60s mode=blocking
+  [sbpipe1]   ket qua: ghi 876168 ban ghi, doc 876168 ban ghi (14018688 byte) trong 60.5 s
+  [sbpipe1]   mat=0  doc_hai_lan=0  tron_lan(hong)=0  sai_thu_tu=0  doc_le_ban_ghi=0
+  [sbpipe1]   => PASS
+$ cat logs/release/dmesg.log
+[   97.538616] sbpipe: loading out-of-tree module taints kernel.
+[   97.696496] sbpipe: loaded: major=248, 2 devices, capacity=4096
+[  101.053678] stat (143) used greatest stack depth: 24768 bytes left
+[  194.008587] sbpipe: unloaded
+[  230.799197] sbpipe: capacity=10 khong hop le (can 64..1048576)
+[  232.504497] sbpipe: loaded: major=248, 2 devices, capacity=128
+[  235.525653] sbpipe: unloaded
+[  236.676105] sbpipe: loaded: major=248, 2 devices, capacity=4096
+[  342.857675] sbpipe: unloaded
+\end{lstlisting}
+\caption{TC15 và dmesg của lần chạy cuối}
+\end{figure}
+
+Dòng \texttt{loading out-of-tree module taints kernel} là thông báo bình thường
+khi nạp module ngoài cây nguồn, dòng \texttt{used greatest stack depth} là
+thông tin của \texttt{CONFIG\_DEBUG\_STACK\_USAGE}, không phải cảnh báo.
+
+\textbf{Các lần chạy thất bại trước đó.} Có hai lần chạy trước lần cuối bị FAIL,
+em giữ log để đối chiếu:
+\begin{itemize}[itemsep=0pt]
+\item Lần chạy thử đầu tiên (trên kernel 5.15 debug, chưa chuyển sang 7.0),
+TC03 bị \texttt{*** buffer overflow detected ***}. Lỗi nằm ở chương trình test:
+vòng lặp gọi \texttt{read(r, dst + rpos, 1 + rpos \% 613)} có thể xin nhiều byte
+hơn phần còn lại của mảng đích, \texttt{\_FORTIFY\_SOURCE} của glibc chặn lại. Em
+giới hạn kích thước đọc bằng \texttt{total - rpos}.
+\item Lần đầu chạy trên 7.0.14 (\texttt{logs/release-try1-kasan-boot}), TC17 FAIL vì
+\texttt{debug\_locks = 0}. Dmesg lúc boot, trước khi nạp sbpipe, có
+\texttt{BUG: KASAN: wild-memory-access in do\_raw\_spin\_lock} trong
+\texttt{handle\_edge\_irq}, sau đó kernel in \texttt{Disabling lock debugging due
+to kernel taint}. Địa chỉ \texttt{ff11...} thuộc phân trang 5 mức mà
+\texttt{-cpu max} bật. Em khởi động với \texttt{no5lvl}, lỗi lúc boot không còn,
+và bổ sung vào TC00 kiểm tra dmesg lúc boot và \texttt{debug\_locks} để lần sau
+phát hiện ngay từ đầu.
+\end{itemize}
+
+\subsect{2. Chạy bộ test trên driver có lỗi}
+
+Để chứng minh bộ test bắt được lỗi thật, \texttt{driver/Makefile} cho phép build
+ba biến thể bằng \texttt{BUG=...} (cùng file nguồn, bật bằng \texttt{\#ifdef}).
+Mỗi biến thể chạy toàn bộ bộ test trong một lần boot máy ảo riêng
+(\texttt{-T 60}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{|p{2.0cm}|p{4.2cm}|p{1.3cm}|p{7.5cm}|}
+\hline
+\textbf{Biến thể} & \textbf{Lỗi} & \textbf{Kết quả} & \textbf{Test FAIL và bằng chứng} \\ \hline
+\texttt{nolock} & \texttt{sb\_lock}/\texttt{sb\_unlock} thành hàm rỗng trong read/write & 17/19 &
+TC15, TC16. sbpipe0: \texttt{doc\_hai\_lan=10841941 tron\_lan(hong)=2641 sai\_thu\_tu=816584}, reader treo vì \texttt{count} bị cập nhật đè nhau không còn khớp với dữ liệu thật \\ \hline
+\texttt{sleeplock} & \texttt{wait\_event\_interruptible} khi vẫn giữ mutex & 11/19 &
+TC04, 05, 07, 08, 10, 13, 15 treo quá 60 s; dmesg ở TC05 (và TC18): \texttt{INFO: task sbtest:687 blocked for more than 20 seconds} \\ \hline
+\texttt{spinsleep} & \texttt{copy\_to/from\_user} khi giữ spinlock & 15/19 &
+TC03, TC10, TC17, TC18: \texttt{BUG: sleeping function called from invalid context at ./include/linux/uaccess.h:201}; copy trong ngữ cảnh atomic không xử lý được page fault nên trả \texttt{EFAULT} \\ \hline
+\end{tabular}
+\caption{Bộ test chạy trên các bản driver có lỗi}
+\end{table}
+
+Bản \texttt{nolock} vượt qua hết các test chức năng chạy một luồng (TC02--TC14),
+chỉ stress test mới bắt được. Điều này cho thấy test đơn luồng không đủ để chứng
+minh tính đúng đắn khi chạy đồng thời, cần có TC15/TC16.
+
+% =====================================================================
+\sect{VI. Một lỗi đã gặp: ngủ khi vẫn giữ khóa}
+
+Lỗi đồng thời em phân tích kỹ nhất là \textbf{ngủ trên wait queue trong khi vẫn giữ
+mutex}. Khi chuyển từ \texttt{simplebuf} sang \texttt{sbpipe}, cách viết tự nhiên
+nhất là lấy khóa ở đầu \texttt{read()}, gặp buffer rỗng thì gọi
+\texttt{wait\_event\_interruptible()} ngay trong đoạn găng. Em tái hiện lỗi này
+bằng biến thể \texttt{BUG=sleeplock} và chạy lại toàn bộ bộ test trên
+Linux 7.0.14.
+
+\textbf{Triệu chứng.} TC04 in \texttt{ok} ở bước reader đang ngủ, sau đó không
+in gì nữa. Thread chính gọi \texttt{write("wakeup")} và không bao giờ quay lại.
+Sau 60 s script báo treo và in trạng thái các thread:
+
+\begin{figure}[H]
+\begin{lstlisting}[style=term]
+[TC04]   ok   sau 500 ms read() chua tra ve, thread o trang thai S (wchan=sbpipe_read)
+  !! qua 60 s chua ket thuc (nghi bi treo). Trang thai cac thread:
+    pid 187 tid 187 (sbtest) state=S wchan=sbpipe_write
+      [<0>] sbpipe_write+0xca/0x5e0 [sbpipe]
+      [<0>] vfs_write+0x1c2/0x1090
+    pid 187 tid 192 (sbtest) state=S wchan=sbpipe_read
+      [<0>] sbpipe_read+0x2b2/0x650 [sbpipe]
+      [<0>] vfs_read+0x16c/0xb70
+\end{lstlisting}
+\caption{TC04 trên bản \texttt{sleeplock}: writer và reader cùng đứng yên}
+\end{figure}
+
+\textbf{Tìm dòng lỗi.} Em tra hai offset trong stack bằng \texttt{objdump -dr}
+trên file \texttt{sbpipe.ko} của biến thể này:
+
+\begin{lstlisting}[style=term]
+$ objdump -dr build/sleeplock/sbpipe.ko
+     405:  call   40a <sbpipe_write+0xca>
+                   406: R_X86_64_PLT32  mutex_lock_interruptible_nested-0x4
+     bdd:  call   be2 <sbpipe_read+0x2b2>
+                   bde: R_X86_64_PLT32  schedule-0x4
+\end{lstlisting}
+
+Writer đang chờ ở \texttt{mutex\_lock\_interruptible} đầu tiên của
+\texttt{write()}, còn reader nằm trong \texttt{schedule()} của
+\texttt{wait\_event\_interruptible}. Ở TC05, khi \texttt{close()} cũng bị kẹt vì
+\texttt{release()} dùng \texttt{mutex\_lock} không ngắt được (trạng thái D),
+hung task detector cùng lockdep in luôn ai đang giữ khóa và giữ từ dòng nào:
+
+\begin{lstlisting}[style=term]
+[  375.891693] INFO: task sbtest:687 blocked for more than 20 seconds.
+[  375.919181] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+[  375.924504]  sbpipe_read+0x2b2/0x650 [sbpipe]
+[  375.935448] 1 lock held by sbtest/687:
+[  375.935505]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+[  375.936347] 1 lock held by sbtest/693:
+[  375.936411]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+\end{lstlisting}
+
+Task 693 (reader) giữ \texttt{\&dev->lock} từ \texttt{sbpipe\_read+0x10c} (lệnh
+\texttt{sb\_lock()} ở đầu hàm) và đang ngủ ở \texttt{sbpipe\_read+0x2b2}. Đối
+chiếu với mã nguồn, giữa hai điểm này không có \texttt{mutex\_unlock}:
+
+\begin{lstlisting}[style=ccode]
+while (dev->count == 0) {
+	...
+	/* LOI: ngu ma van giu lock -> writer khong vao duoc */
+	if (wait_event_interruptible(dev->readq, sb_readable(dev))) {
+		sb_unlock(dev);
+		return -ERESTARTSYS;
+	}
+}
+\end{lstlisting}
+
+Đây là deadlock: reader chờ dữ liệu trong khi giữ khóa, writer muốn ghi dữ liệu
+thì phải lấy đúng khóa đó. Lỗi vi phạm trực tiếp ý thứ hai của C2. Lockdep không
+báo vì không có vòng thứ tự khóa (chỉ có một khóa), mutex cũng được phép giữ khi
+ngủ, nên chỉ có test kiểm tra thời gian và hung task detector bắt được.
+
+\textbf{Cách sửa.} Nhả khóa trước khi ngủ (1), lấy lại khóa sau khi thức dậy
+(3), rồi quay lại vòng \texttt{while} để kiểm tra lại điều kiện dưới khóa (4),
+như đoạn mã ở mục III.2. \texttt{write()} sửa tương tự với \texttt{writeq}.
+
+\textbf{Test bắt được lỗi:} TC04, TC05, TC07, TC08, TC10, TC13 (treo quá thời
+gian, có kernel stack), TC15 (sbstress báo luồng không kết thúc) và TC18 (dmesg có
+\texttt{INFO: task ... blocked}). Sau khi sửa, cả 19 test case đều PASS.
+
+% =====================================================================
+\sect{VII. Tài liệu tham khảo}
+
+\begin{enumerate}[label={[\arabic*]},itemsep=0pt]
+\item J. Corbet, A. Rubini, G. Kroah-Hartman, \textit{Linux Device Drivers}, 3rd ed., O'Reilly, 2005. Chương 5 (Concurrency and Race Conditions), chương 6 (Blocking I/O, poll).
+\item Bài giảng LDD01--LDD05 và tài liệu thực hành Lab 1--Lab 5, môn Lập trình điều khiển thiết bị, Trường Đại học Công nghệ, 2026.
+\item Đề bài tập lớn cuối kỳ \texttt{LDD\_CuoiKy\_2026S1\_project.pdf}.
+\item Mã nguồn Linux 7.0.14: \texttt{include/linux/wait.h}, \texttt{fs/pipe.c} (cách pipe xử lý \texttt{PIPE\_BUF} và EOF), \texttt{lib/Kconfig.debug}.
+\item Linux kernel documentation: \textit{Runtime locking correctness validator} (\texttt{Documentation/locking/lockdep-design.rst}), \textit{The Kernel Address Sanitizer} (\texttt{Documentation/dev-tools/kasan.rst}).
+\item Linux man-pages: \texttt{pipe(7)}, \texttt{poll(2)}, \texttt{signal(7)} (mục \textit{Interruption of system calls and library functions by signal handlers}).
+\end{enumerate}
+
+% =====================================================================
+\newpage
+\sect{Phụ lục}
+
+\subsect{A. Log đầy đủ của lần chạy cuối (\texttt{logs/release/test.log})}
+\lstinputlisting[style=logfile]{../logs/release/test.log}
+
+\subsect{B. dmesg của lần chạy cuối}
+\textbf{B.1. Trong lúc chạy test} (\texttt{logs/release/dmesg.log}, script xóa
+ring buffer bằng \texttt{dmesg -C} ngay trước TC00 sau khi đã lưu phần boot):
+\lstinputlisting[style=logfile]{../logs/release/dmesg.log}
+
+\textbf{B.2. Lúc khởi động máy ảo} (\texttt{logs/release/dmesg-boot.log}):
+\lstinputlisting[style=logfile]{../logs/release/dmesg-boot.log}

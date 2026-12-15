@@ -1,0 +1,757 @@
+[   78.941313] sbpipe: loading out-of-tree module taints kernel.
+[   79.074565] sbpipe: bien the loi co y: SLEEP_LOCKED
+[   79.075052] sbpipe: loaded: major=248, 2 devices, capacity=4096
+[   81.162308] stat (142) used greatest stack depth: 25040 bytes left
+[   82.178440] stat (144) used greatest stack depth: 24840 bytes left
+[  375.891693] INFO: task sbtest:687 blocked for more than 20 seconds.
+[  375.900408]       Tainted: G           O        7.0.14-edu-dbg #2
+[  375.901147] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[  375.903063] task:sbtest          state:D stack:25896 pid:687   tgid:687   ppid:108    task_flags:0x400000 flags:0x00080000
+[  375.905668] Call Trace:
+[  375.906268]  <TASK>
+[  375.906639]  __schedule+0xebf/0x3e20
+[  375.908290]  ? __pfx___schedule+0x10/0x10
+[  375.908919]  ? find_held_lock+0x2b/0x80
+[  375.909073]  ? lock_release+0xc6/0x2b0
+[  375.909192]  schedule+0xda/0x380
+[  375.909329]  schedule_preempt_disabled+0x10/0x20
+[  375.909442]  __mutex_lock+0x1028/0x2540
+[  375.909539]  ? __file_has_perm+0x321/0x420
+[  375.909664]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  375.910164]  ? __pfx_anon_pipe_write+0x10/0x10
+[  375.910358]  ? __pfx___file_has_perm+0x10/0x10
+[  375.910575]  ? __pfx___mutex_lock+0x10/0x10
+[  375.910747]  ? selinux_file_permission+0x22f/0x540
+[  375.911442]  ? __pfx_locks_remove_file+0x10/0x10
+[  375.911634]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  375.912247]  sbpipe_release+0x3c/0x150 [sbpipe]
+[  375.912419]  __fput+0x36d/0xaa0
+[  375.912679]  fput_close_sync+0xe0/0x190
+[  375.913080]  ? __pfx_fput_close_sync+0x10/0x10
+[  375.913369]  __x64_sys_close+0x78/0xd0
+[  375.913533]  do_syscall_64+0x114/0x610
+[  375.914164]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  375.914667] RIP: 0033:0x489552
+[  375.915578] RSP: 002b:00007ffde5379378 EFLAGS: 00000246 ORIG_RAX: 0000000000000003
+[  375.916230] RAX: ffffffffffffffda RBX: 00007ffde53793f0 RCX: 0000000000489552
+[  375.916470] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000004
+[  375.916587] RBP: 00007ffde53793a0 R08: 0000000000000000 R09: 0000000000000000
+[  375.916846] R10: 0000000000000000 R11: 0000000000000246 R12: 431bde82d7b634db
+[  375.917133] R13: 00000000004ffb60 R14: 0000000000000003 R15: 0000000000000053
+[  375.917583]  </TASK>
+[  375.919181] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+[  375.922403] task:sbtest          state:S stack:30920 pid:693   tgid:687   ppid:108    task_flags:0x400040 flags:0x00080000
+[  375.922652] Call Trace:
+[  375.923054]  <TASK>
+[  375.923195]  __schedule+0xebf/0x3e20
+[  375.923328]  ? do_raw_spin_lock+0x128/0x260
+[  375.923560]  ? __pfx___schedule+0x10/0x10
+[  375.923822]  ? find_held_lock+0x2b/0x80
+[  375.924031]  ? lock_release+0xc6/0x2b0
+[  375.924285]  schedule+0xda/0x380
+[  375.924504]  sbpipe_read+0x2b2/0x650 [sbpipe]
+[  375.925055]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+[  375.925357]  ? __pfx_autoremove_wake_function+0x10/0x10
+[  375.925583]  ? selinux_file_permission+0x3c5/0x540
+[  375.926389]  vfs_read+0x16c/0xb70
+[  375.926740]  ? lock_acquire+0x194/0x300
+[  375.927480]  ? __pfx_vfs_read+0x10/0x10
+[  375.927623]  ? find_held_lock+0x2b/0x80
+[  375.927704]  ? __fget_files+0x1a7/0x2f0
+[  375.928293]  ? lock_release+0xc6/0x2b0
+[  375.928561]  ? __fget_files+0x1b1/0x2f0
+[  375.929183]  ksys_read+0x17c/0x1c0
+[  375.929393]  ? __pfx_ksys_read+0x10/0x10
+[  375.929468]  ? lock_release+0xc6/0x2b0
+[  375.929926]  do_syscall_64+0x114/0x610
+[  375.930046]  ? __switch_to_asm+0x33/0x70
+[  375.930155]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  375.930234] RIP: 0033:0x489552
+[  375.930308] RSP: 002b:00007f6aa3bdb188 EFLAGS: 00000246 ORIG_RAX: 0000000000000000
+[  375.930402] RAX: ffffffffffffffda RBX: 00007ffde5379400 RCX: 0000000000489552
+[  375.930452] RDX: 0000000000000020 RSI: 00007ffde5379440 RDI: 0000000000000003
+[  375.930499] RBP: 00007f6aa3bdb1b0 R08: 0000000000000000 R09: 0000000000000000
+[  375.930564] R10: 0000000000000000 R11: 0000000000000246 R12: 00007f6aa3bdb6c0
+[  375.930647] R13: 00007ffde53791f0 R14: 00007f6aa3bdbce4 R15: 00007ffde53792e7
+[  375.931152]  </TASK>
+[  375.932399] 
+               Showing all locks held in the system:
+[  375.933252] 1 lock held by khungtaskd/42:
+[  375.933494]  #0: ffffffff9d81d460 (rcu_read_lock){....}-{1:3}, at: debug_show_all_locks+0x3d/0x17f
+[  375.935335] 3 locks held by bash/108:
+[  375.935448] 1 lock held by sbtest/687:
+[  375.935505]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+[  375.936347] 1 lock held by sbtest/693:
+[  375.936411]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+
+[  375.937231] =============================================
+
+[  396.370668] INFO: task sbtest:687 blocked for more than 40 seconds.
+[  396.372270]       Tainted: G           O        7.0.14-edu-dbg #2
+[  396.372645] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[  396.373305] task:sbtest          state:D stack:25896 pid:687   tgid:687   ppid:108    task_flags:0x400000 flags:0x00080000
+[  396.373508] Call Trace:
+[  396.373577]  <TASK>
+[  396.373859]  __schedule+0xebf/0x3e20
+[  396.374118]  ? __pfx___schedule+0x10/0x10
+[  396.374216]  ? find_held_lock+0x2b/0x80
+[  396.374344]  ? lock_release+0xc6/0x2b0
+[  396.374487]  schedule+0xda/0x380
+[  396.374615]  schedule_preempt_disabled+0x10/0x20
+[  396.374877]  __mutex_lock+0x1028/0x2540
+[  396.375014]  ? __file_has_perm+0x321/0x420
+[  396.375124]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  396.375240]  ? __pfx_anon_pipe_write+0x10/0x10
+[  396.375334]  ? __pfx___file_has_perm+0x10/0x10
+[  396.375551]  ? __pfx___mutex_lock+0x10/0x10
+[  396.375887]  ? selinux_file_permission+0x22f/0x540
+[  396.376106]  ? __pfx_locks_remove_file+0x10/0x10
+[  396.376240]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  396.376375]  sbpipe_release+0x3c/0x150 [sbpipe]
+[  396.376499]  __fput+0x36d/0xaa0
+[  396.376654]  fput_close_sync+0xe0/0x190
+[  396.376954]  ? __pfx_fput_close_sync+0x10/0x10
+[  396.377113]  __x64_sys_close+0x78/0xd0
+[  396.377201]  do_syscall_64+0x114/0x610
+[  396.377319]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  396.377402] RIP: 0033:0x489552
+[  396.377474] RSP: 002b:00007ffde5379378 EFLAGS: 00000246 ORIG_RAX: 0000000000000003
+[  396.377569] RAX: ffffffffffffffda RBX: 00007ffde53793f0 RCX: 0000000000489552
+[  396.377620] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000004
+[  396.377873] RBP: 00007ffde53793a0 R08: 0000000000000000 R09: 0000000000000000
+[  396.377936] R10: 0000000000000000 R11: 0000000000000246 R12: 431bde82d7b634db
+[  396.377987] R13: 00000000004ffb60 R14: 0000000000000003 R15: 0000000000000053
+[  396.378152]  </TASK>
+[  396.378253] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+[  396.378640] task:sbtest          state:S stack:30920 pid:693   tgid:687   ppid:108    task_flags:0x400040 flags:0x00080000
+[  396.379038] Call Trace:
+[  396.379090]  <TASK>
+[  396.379170]  __schedule+0xebf/0x3e20
+[  396.379260]  ? do_raw_spin_lock+0x128/0x260
+[  396.379415]  ? __pfx___schedule+0x10/0x10
+[  396.379484]  ? find_held_lock+0x2b/0x80
+[  396.379572]  ? lock_release+0xc6/0x2b0
+[  396.379849]  schedule+0xda/0x380
+[  396.379958]  sbpipe_read+0x2b2/0x650 [sbpipe]
+[  396.380103]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+[  396.380207]  ? __pfx_autoremove_wake_function+0x10/0x10
+[  396.380329]  ? selinux_file_permission+0x3c5/0x540
+[  396.380483]  vfs_read+0x16c/0xb70
+[  396.380579]  ? lock_acquire+0x194/0x300
+[  396.380914]  ? __pfx_vfs_read+0x10/0x10
+[  396.381022]  ? find_held_lock+0x2b/0x80
+[  396.381090]  ? __fget_files+0x1a7/0x2f0
+[  396.381172]  ? lock_release+0xc6/0x2b0
+[  396.381295]  ? __fget_files+0x1b1/0x2f0
+[  396.381456]  ksys_read+0x17c/0x1c0
+[  396.381541]  ? __pfx_ksys_read+0x10/0x10
+[  396.381608]  ? lock_release+0xc6/0x2b0
+[  396.381870]  do_syscall_64+0x114/0x610
+[  396.381956]  ? __switch_to_asm+0x33/0x70
+[  396.382060]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  396.382136] RIP: 0033:0x489552
+[  396.382203] RSP: 002b:00007f6aa3bdb188 EFLAGS: 00000246 ORIG_RAX: 0000000000000000
+[  396.382288] RAX: ffffffffffffffda RBX: 00007ffde5379400 RCX: 0000000000489552
+[  396.382336] RDX: 0000000000000020 RSI: 00007ffde5379440 RDI: 0000000000000003
+[  396.382381] RBP: 00007f6aa3bdb1b0 R08: 0000000000000000 R09: 0000000000000000
+[  396.382426] R10: 0000000000000000 R11: 0000000000000246 R12: 00007f6aa3bdb6c0
+[  396.382470] R13: 00007ffde53791f0 R14: 00007f6aa3bdbce4 R15: 00007ffde53792e7
+[  396.382628]  </TASK>
+[  396.382861] 
+               Showing all locks held in the system:
+[  396.382930] 1 lock held by khungtaskd/42:
+[  396.382983]  #0: ffffffff9d81d460 (rcu_read_lock){....}-{1:3}, at: debug_show_all_locks+0x3d/0x17f
+[  396.383236] 1 lock held by sbtest/687:
+[  396.383285]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+[  396.383541] 1 lock held by sbtest/693:
+[  396.383588]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+
+[  396.384028] =============================================
+
+[  416.851173] INFO: task sbtest:687 blocked for more than 61 seconds.
+[  416.852575]       Tainted: G           O        7.0.14-edu-dbg #2
+[  416.853976] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[  416.854637] task:sbtest          state:D stack:25896 pid:687   tgid:687   ppid:108    task_flags:0x400000 flags:0x00080000
+[  416.855106] Call Trace:
+[  416.855174]  <TASK>
+[  416.855303]  __schedule+0xebf/0x3e20
+[  416.855529]  ? __pfx___schedule+0x10/0x10
+[  416.855610]  ? find_held_lock+0x2b/0x80
+[  416.855966]  ? lock_release+0xc6/0x2b0
+[  416.856115]  schedule+0xda/0x380
+[  416.856232]  schedule_preempt_disabled+0x10/0x20
+[  416.856370]  __mutex_lock+0x1028/0x2540
+[  416.856475]  ? __file_has_perm+0x321/0x420
+[  416.859037]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  416.859155]  ? __pfx_anon_pipe_write+0x10/0x10
+[  416.859237]  ? __pfx___file_has_perm+0x10/0x10
+[  416.859476]  ? __pfx___mutex_lock+0x10/0x10
+[  416.859559]  ? selinux_file_permission+0x22f/0x540
+[  416.860361]  ? __pfx_locks_remove_file+0x10/0x10
+[  416.860530]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  416.860846]  sbpipe_release+0x3c/0x150 [sbpipe]
+[  416.861005]  __fput+0x36d/0xaa0
+[  416.861279]  fput_close_sync+0xe0/0x190
+[  416.861422]  ? __pfx_fput_close_sync+0x10/0x10
+[  416.861572]  __x64_sys_close+0x78/0xd0
+[  416.861829]  do_syscall_64+0x114/0x610
+[  416.861964]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  416.862050] RIP: 0033:0x489552
+[  416.862124] RSP: 002b:00007ffde5379378 EFLAGS: 00000246 ORIG_RAX: 0000000000000003
+[  416.862221] RAX: ffffffffffffffda RBX: 00007ffde53793f0 RCX: 0000000000489552
+[  416.862291] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000004
+[  416.862341] RBP: 00007ffde53793a0 R08: 0000000000000000 R09: 0000000000000000
+[  416.862405] R10: 0000000000000000 R11: 0000000000000246 R12: 431bde82d7b634db
+[  416.862451] R13: 00000000004ffb60 R14: 0000000000000003 R15: 0000000000000053
+[  416.862633]  </TASK>
+[  416.862955] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+[  416.863548] task:sbtest          state:S stack:30920 pid:693   tgid:687   ppid:108    task_flags:0x400040 flags:0x00080000
+[  416.864071] Call Trace:
+[  416.864132]  <TASK>
+[  416.864236]  __schedule+0xebf/0x3e20
+[  416.864374]  ? do_raw_spin_lock+0x128/0x260
+[  416.864527]  ? __pfx___schedule+0x10/0x10
+[  416.864602]  ? find_held_lock+0x2b/0x80
+[  416.864958]  ? lock_release+0xc6/0x2b0
+[  416.865097]  schedule+0xda/0x380
+[  416.865200]  sbpipe_read+0x2b2/0x650 [sbpipe]
+[  416.865408]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+[  416.865518]  ? __pfx_autoremove_wake_function+0x10/0x10
+[  416.865659]  ? selinux_file_permission+0x3c5/0x540
+[  416.866008]  vfs_read+0x16c/0xb70
+[  416.866158]  ? lock_acquire+0x194/0x300
+[  416.866260]  ? __pfx_vfs_read+0x10/0x10
+[  416.866332]  ? find_held_lock+0x2b/0x80
+[  416.866408]  ? __fget_files+0x1a7/0x2f0
+[  416.866500]  ? lock_release+0xc6/0x2b0
+[  416.866618]  ? __fget_files+0x1b1/0x2f0
+[  416.866888]  ksys_read+0x17c/0x1c0
+[  416.866990]  ? __pfx_ksys_read+0x10/0x10
+[  416.867066]  ? lock_release+0xc6/0x2b0
+[  416.867221]  do_syscall_64+0x114/0x610
+[  416.867317]  ? __switch_to_asm+0x33/0x70
+[  416.867433]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  416.867518] RIP: 0033:0x489552
+[  416.867597] RSP: 002b:00007f6aa3bdb188 EFLAGS: 00000246 ORIG_RAX: 0000000000000000
+[  416.867899] RAX: ffffffffffffffda RBX: 00007ffde5379400 RCX: 0000000000489552
+[  416.867973] RDX: 0000000000000020 RSI: 00007ffde5379440 RDI: 0000000000000003
+[  416.868056] RBP: 00007f6aa3bdb1b0 R08: 0000000000000000 R09: 0000000000000000
+[  416.868142] R10: 0000000000000000 R11: 0000000000000246 R12: 00007f6aa3bdb6c0
+[  416.868191] R13: 00007ffde53791f0 R14: 00007f6aa3bdbce4 R15: 00007ffde53792e7
+[  416.868379]  </TASK>
+[  416.868452] 
+               Showing all locks held in the system:
+[  416.868523] 1 lock held by khungtaskd/42:
+[  416.868575]  #0: ffffffff9d81d460 (rcu_read_lock){....}-{1:3}, at: debug_show_all_locks+0x3d/0x17f
+[  416.869103] 1 lock held by sbtest/687:
+[  416.869157]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+[  416.869437] 1 lock held by sbtest/693:
+[  416.869486]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+[  416.869903] 4 locks held by bash/841:
+
+[  416.870000] =============================================
+
+[  437.332245] INFO: task sbtest:687 blocked for more than 81 seconds.
+[  437.333608]       Tainted: G           O        7.0.14-edu-dbg #2
+[  437.334607] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[  437.335894] task:sbtest          state:D stack:25896 pid:687   tgid:687   ppid:108    task_flags:0x400000 flags:0x00080000
+[  437.336118] Call Trace:
+[  437.336173]  <TASK>
+[  437.336287]  __schedule+0xebf/0x3e20
+[  437.336532]  ? __pfx___schedule+0x10/0x10
+[  437.336626]  ? find_held_lock+0x2b/0x80
+[  437.337108]  ? lock_release+0xc6/0x2b0
+[  437.337265]  schedule+0xda/0x380
+[  437.337423]  schedule_preempt_disabled+0x10/0x20
+[  437.337516]  __mutex_lock+0x1028/0x2540
+[  437.337626]  ? __file_has_perm+0x321/0x420
+[  437.337997]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  437.338111]  ? __pfx_anon_pipe_write+0x10/0x10
+[  437.338191]  ? __pfx___file_has_perm+0x10/0x10
+[  437.338392]  ? __pfx___mutex_lock+0x10/0x10
+[  437.338506]  ? selinux_file_permission+0x22f/0x540
+[  437.338854]  ? __pfx_locks_remove_file+0x10/0x10
+[  437.339004]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  437.339114]  sbpipe_release+0x3c/0x150 [sbpipe]
+[  437.339218]  __fput+0x36d/0xaa0
+[  437.339417]  fput_close_sync+0xe0/0x190
+[  437.339513]  ? __pfx_fput_close_sync+0x10/0x10
+[  437.340096]  __x64_sys_close+0x78/0xd0
+[  437.340264]  do_syscall_64+0x114/0x610
+[  437.340427]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  437.340529] RIP: 0033:0x489552
+[  437.340639] RSP: 002b:00007ffde5379378 EFLAGS: 00000246 ORIG_RAX: 0000000000000003
+[  437.340754] RAX: ffffffffffffffda RBX: 00007ffde53793f0 RCX: 0000000000489552
+[  437.340841] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000004
+[  437.340903] RBP: 00007ffde53793a0 R08: 0000000000000000 R09: 0000000000000000
+[  437.340949] R10: 0000000000000000 R11: 0000000000000246 R12: 431bde82d7b634db
+[  437.340996] R13: 00000000004ffb60 R14: 0000000000000003 R15: 0000000000000053
+[  437.341235]  </TASK>
+[  437.341346] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+[  437.341832] task:sbtest          state:S stack:30920 pid:693   tgid:687   ppid:108    task_flags:0x400040 flags:0x00080000
+[  437.342002] Call Trace:
+[  437.342051]  <TASK>
+[  437.342133]  __schedule+0xebf/0x3e20
+[  437.342226]  ? do_raw_spin_lock+0x128/0x260
+[  437.342374]  ? __pfx___schedule+0x10/0x10
+[  437.342445]  ? find_held_lock+0x2b/0x80
+[  437.342542]  ? lock_release+0xc6/0x2b0
+[  437.342658]  schedule+0xda/0x380
+[  437.342757]  sbpipe_read+0x2b2/0x650 [sbpipe]
+[  437.342911]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+[  437.343021]  ? __pfx_autoremove_wake_function+0x10/0x10
+[  437.343127]  ? selinux_file_permission+0x3c5/0x540
+[  437.343260]  vfs_read+0x16c/0xb70
+[  437.343365]  ? lock_acquire+0x194/0x300
+[  437.343466]  ? __pfx_vfs_read+0x10/0x10
+[  437.343531]  ? find_held_lock+0x2b/0x80
+[  437.343601]  ? __fget_files+0x1a7/0x2f0
+[  437.343686]  ? lock_release+0xc6/0x2b0
+[  437.343794]  ? __fget_files+0x1b1/0x2f0
+[  437.343937]  ksys_read+0x17c/0x1c0
+[  437.344019]  ? __pfx_ksys_read+0x10/0x10
+[  437.344084]  ? lock_release+0xc6/0x2b0
+[  437.344222]  do_syscall_64+0x114/0x610
+[  437.344295]  ? __switch_to_asm+0x33/0x70
+[  437.344396]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  437.344470] RIP: 0033:0x489552
+[  437.344535] RSP: 002b:00007f6aa3bdb188 EFLAGS: 00000246 ORIG_RAX: 0000000000000000
+[  437.344619] RAX: ffffffffffffffda RBX: 00007ffde5379400 RCX: 0000000000489552
+[  437.344666] RDX: 0000000000000020 RSI: 00007ffde5379440 RDI: 0000000000000003
+[  437.344712] RBP: 00007f6aa3bdb1b0 R08: 0000000000000000 R09: 0000000000000000
+[  437.344756] R10: 0000000000000000 R11: 0000000000000246 R12: 00007f6aa3bdb6c0
+[  437.345377] R13: 00007ffde53791f0 R14: 00007f6aa3bdbce4 R15: 00007ffde53792e7
+[  437.345597]  </TASK>
+[  437.345697] 
+               Showing all locks held in the system:
+[  437.345763] 1 lock held by khungtaskd/42:
+[  437.345834]  #0: ffffffff9d81d460 (rcu_read_lock){....}-{1:3}, at: debug_show_all_locks+0x3d/0x17f
+[  437.346673] 1 lock held by sbtest/687:
+[  437.346731]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+[  437.348295] 1 lock held by sbtest/693:
+[  437.348606]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+[  437.349497] 1 lock held by sleep/877:
+
+[  437.349616] =============================================
+
+[  457.811048] INFO: task sbtest:687 blocked for more than 102 seconds.
+[  457.812236]       Tainted: G           O        7.0.14-edu-dbg #2
+[  457.814080] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[  457.816100] task:sbtest          state:D stack:25896 pid:687   tgid:687   ppid:108    task_flags:0x400000 flags:0x00080000
+[  457.816329] Call Trace:
+[  457.816384]  <TASK>
+[  457.816479]  __schedule+0xebf/0x3e20
+[  457.817086]  ? __pfx___schedule+0x10/0x10
+[  457.817179]  ? find_held_lock+0x2b/0x80
+[  457.817296]  ? lock_release+0xc6/0x2b0
+[  457.817426]  schedule+0xda/0x380
+[  457.817532]  schedule_preempt_disabled+0x10/0x20
+[  457.817966]  __mutex_lock+0x1028/0x2540
+[  457.818094]  ? __file_has_perm+0x321/0x420
+[  457.818187]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  457.818319]  ? __pfx_anon_pipe_write+0x10/0x10
+[  457.818396]  ? __pfx___file_has_perm+0x10/0x10
+[  457.818539]  ? __pfx___mutex_lock+0x10/0x10
+[  457.818705]  ? selinux_file_permission+0x22f/0x540
+[  457.819171]  ? __pfx_locks_remove_file+0x10/0x10
+[  457.819365]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  457.819479]  sbpipe_release+0x3c/0x150 [sbpipe]
+[  457.820024]  __fput+0x36d/0xaa0
+[  457.820303]  fput_close_sync+0xe0/0x190
+[  457.820514]  ? __pfx_fput_close_sync+0x10/0x10
+[  457.821107]  __x64_sys_close+0x78/0xd0
+[  457.821287]  do_syscall_64+0x114/0x610
+[  457.821474]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  457.821637] RIP: 0033:0x489552
+[  457.821951] RSP: 002b:00007ffde5379378 EFLAGS: 00000246 ORIG_RAX: 0000000000000003
+[  457.822076] RAX: ffffffffffffffda RBX: 00007ffde53793f0 RCX: 0000000000489552
+[  457.822129] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000004
+[  457.822175] RBP: 00007ffde53793a0 R08: 0000000000000000 R09: 0000000000000000
+[  457.822222] R10: 0000000000000000 R11: 0000000000000246 R12: 431bde82d7b634db
+[  457.822289] R13: 00000000004ffb60 R14: 0000000000000003 R15: 0000000000000053
+[  457.822488]  </TASK>
+[  457.823071] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+[  457.826210] task:sbtest          state:S stack:30920 pid:693   tgid:687   ppid:108    task_flags:0x400040 flags:0x00080000
+[  457.826504] Call Trace:
+[  457.826894]  <TASK>
+[  457.827009]  __schedule+0xebf/0x3e20
+[  457.827130]  ? do_raw_spin_lock+0x128/0x260
+[  457.827359]  ? __pfx___schedule+0x10/0x10
+[  457.827450]  ? find_held_lock+0x2b/0x80
+[  457.827548]  ? lock_release+0xc6/0x2b0
+[  457.827704]  schedule+0xda/0x380
+[  457.828065]  sbpipe_read+0x2b2/0x650 [sbpipe]
+[  457.828271]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+[  457.828396]  ? __pfx_autoremove_wake_function+0x10/0x10
+[  457.828508]  ? selinux_file_permission+0x3c5/0x540
+[  457.828645]  vfs_read+0x16c/0xb70
+[  457.829123]  ? lock_acquire+0x194/0x300
+[  457.829227]  ? __pfx_vfs_read+0x10/0x10
+[  457.829296]  ? find_held_lock+0x2b/0x80
+[  457.829367]  ? __fget_files+0x1a7/0x2f0
+[  457.829456]  ? lock_release+0xc6/0x2b0
+[  457.829570]  ? __fget_files+0x1b1/0x2f0
+[  457.829889]  ksys_read+0x17c/0x1c0
+[  457.829993]  ? __pfx_ksys_read+0x10/0x10
+[  457.830064]  ? lock_release+0xc6/0x2b0
+[  457.830210]  do_syscall_64+0x114/0x610
+[  457.830313]  ? __switch_to_asm+0x33/0x70
+[  457.830453]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  457.830567] RIP: 0033:0x489552
+[  457.830773] RSP: 002b:00007f6aa3bdb188 EFLAGS: 00000246 ORIG_RAX: 0000000000000000
+[  457.830876] RAX: ffffffffffffffda RBX: 00007ffde5379400 RCX: 0000000000489552
+[  457.830927] RDX: 0000000000000020 RSI: 00007ffde5379440 RDI: 0000000000000003
+[  457.830975] RBP: 00007f6aa3bdb1b0 R08: 0000000000000000 R09: 0000000000000000
+[  457.831021] R10: 0000000000000000 R11: 0000000000000246 R12: 00007f6aa3bdb6c0
+[  457.831068] R13: 00007ffde53791f0 R14: 00007f6aa3bdbce4 R15: 00007ffde53792e7
+[  457.831253]  </TASK>
+[  457.831319] 
+               Showing all locks held in the system:
+[  457.831402] 1 lock held by khungtaskd/42:
+[  457.831453]  #0: ffffffff9d81d460 (rcu_read_lock){....}-{1:3}, at: debug_show_all_locks+0x3d/0x17f
+[  457.832070] 3 locks held by bash/108:
+[  457.832145] 1 lock held by sbtest/687:
+[  457.832195]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+[  457.832518] 1 lock held by sbtest/693:
+[  457.832568]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+
+[  457.833079] =============================================
+
+[  478.291416] INFO: task sbtest:687 blocked for more than 122 seconds.
+[  478.292337]       Tainted: G           O        7.0.14-edu-dbg #2
+[  478.292966] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[  478.293541] task:sbtest          state:D stack:25896 pid:687   tgid:687   ppid:108    task_flags:0x400000 flags:0x00080000
+[  478.293928] Call Trace:
+[  478.294004]  <TASK>
+[  478.294127]  __schedule+0xebf/0x3e20
+[  478.294377]  ? __pfx___schedule+0x10/0x10
+[  478.294474]  ? find_held_lock+0x2b/0x80
+[  478.294603]  ? lock_release+0xc6/0x2b0
+[  478.294952]  schedule+0xda/0x380
+[  478.295103]  schedule_preempt_disabled+0x10/0x20
+[  478.295210]  __mutex_lock+0x1028/0x2540
+[  478.295334]  ? __file_has_perm+0x321/0x420
+[  478.295435]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  478.295529]  ? __pfx_anon_pipe_write+0x10/0x10
+[  478.295603]  ? __pfx___file_has_perm+0x10/0x10
+[  478.295851]  ? __pfx___mutex_lock+0x10/0x10
+[  478.295940]  ? selinux_file_permission+0x22f/0x540
+[  478.296126]  ? __pfx_locks_remove_file+0x10/0x10
+[  478.296255]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  478.296349]  sbpipe_release+0x3c/0x150 [sbpipe]
+[  478.296457]  __fput+0x36d/0xaa0
+[  478.296612]  fput_close_sync+0xe0/0x190
+[  478.296891]  ? __pfx_fput_close_sync+0x10/0x10
+[  478.297046]  __x64_sys_close+0x78/0xd0
+[  478.297133]  do_syscall_64+0x114/0x610
+[  478.297254]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  478.297350] RIP: 0033:0x489552
+[  478.297420] RSP: 002b:00007ffde5379378 EFLAGS: 00000246 ORIG_RAX: 0000000000000003
+[  478.297509] RAX: ffffffffffffffda RBX: 00007ffde53793f0 RCX: 0000000000489552
+[  478.297558] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000004
+[  478.297603] RBP: 00007ffde53793a0 R08: 0000000000000000 R09: 0000000000000000
+[  478.297648] R10: 0000000000000000 R11: 0000000000000246 R12: 431bde82d7b634db
+[  478.297817] R13: 00000000004ffb60 R14: 0000000000000003 R15: 0000000000000053
+[  478.297985]  </TASK>
+[  478.298077] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+[  478.298659] task:sbtest          state:S stack:30920 pid:693   tgid:687   ppid:108    task_flags:0x400040 flags:0x00080000
+[  478.299004] Call Trace:
+[  478.299055]  <TASK>
+[  478.299138]  __schedule+0xebf/0x3e20
+[  478.299229]  ? do_raw_spin_lock+0x128/0x260
+[  478.299386]  ? __pfx___schedule+0x10/0x10
+[  478.299458]  ? find_held_lock+0x2b/0x80
+[  478.299546]  ? lock_release+0xc6/0x2b0
+[  478.299828]  schedule+0xda/0x380
+[  478.299940]  sbpipe_read+0x2b2/0x650 [sbpipe]
+[  478.300087]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+[  478.300379]  ? __pfx_autoremove_wake_function+0x10/0x10
+[  478.300692]  ? selinux_file_permission+0x3c5/0x540
+[  478.301831]  vfs_read+0x16c/0xb70
+[  478.301993]  ? lock_acquire+0x194/0x300
+[  478.302092]  ? __pfx_vfs_read+0x10/0x10
+[  478.302160]  ? find_held_lock+0x2b/0x80
+[  478.302231]  ? __fget_files+0x1a7/0x2f0
+[  478.302318]  ? lock_release+0xc6/0x2b0
+[  478.302428]  ? __fget_files+0x1b1/0x2f0
+[  478.302575]  ksys_read+0x17c/0x1c0
+[  478.302784]  ? __pfx_ksys_read+0x10/0x10
+[  478.302864]  ? lock_release+0xc6/0x2b0
+[  478.303028]  do_syscall_64+0x114/0x610
+[  478.303120]  ? __switch_to_asm+0x33/0x70
+[  478.303224]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  478.303302] RIP: 0033:0x489552
+[  478.303375] RSP: 002b:00007f6aa3bdb188 EFLAGS: 00000246 ORIG_RAX: 0000000000000000
+[  478.303466] RAX: ffffffffffffffda RBX: 00007ffde5379400 RCX: 0000000000489552
+[  478.303515] RDX: 0000000000000020 RSI: 00007ffde5379440 RDI: 0000000000000003
+[  478.303561] RBP: 00007f6aa3bdb1b0 R08: 0000000000000000 R09: 0000000000000000
+[  478.303608] R10: 0000000000000000 R11: 0000000000000246 R12: 00007f6aa3bdb6c0
+[  478.303770] R13: 00007ffde53791f0 R14: 00007f6aa3bdbce4 R15: 00007ffde53792e7
+[  478.303944]  </TASK>
+[  478.304034] 
+               Showing all locks held in the system:
+[  478.304101] 1 lock held by khungtaskd/42:
+[  478.304153]  #0: ffffffff9d81d460 (rcu_read_lock){....}-{1:3}, at: debug_show_all_locks+0x3d/0x17f
+[  478.304407] 1 lock held by sbtest/687:
+[  478.304456]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+[  478.304875] 1 lock held by sbtest/693:
+[  478.304930]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+
+[  478.305275] =============================================
+
+[  498.771065] INFO: task sbtest:687 blocked for more than 143 seconds.
+[  498.771957]       Tainted: G           O        7.0.14-edu-dbg #2
+[  498.772435] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[  498.773184] task:sbtest          state:D stack:25896 pid:687   tgid:687   ppid:108    task_flags:0x400000 flags:0x00080000
+[  498.773390] Call Trace:
+[  498.773458]  <TASK>
+[  498.773570]  __schedule+0xebf/0x3e20
+[  498.773973]  ? __pfx___schedule+0x10/0x10
+[  498.774083]  ? find_held_lock+0x2b/0x80
+[  498.774211]  ? lock_release+0xc6/0x2b0
+[  498.774354]  schedule+0xda/0x380
+[  498.774486]  schedule_preempt_disabled+0x10/0x20
+[  498.774588]  __mutex_lock+0x1028/0x2540
+[  498.774860]  ? __file_has_perm+0x321/0x420
+[  498.774987]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  498.775105]  ? __pfx_anon_pipe_write+0x10/0x10
+[  498.775196]  ? __pfx___file_has_perm+0x10/0x10
+[  498.775342]  ? __pfx___mutex_lock+0x10/0x10
+[  498.775442]  ? selinux_file_permission+0x22f/0x540
+[  498.775822]  ? __pfx_locks_remove_file+0x10/0x10
+[  498.776004]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  498.776124]  sbpipe_release+0x3c/0x150 [sbpipe]
+[  498.776259]  __fput+0x36d/0xaa0
+[  498.776492]  fput_close_sync+0xe0/0x190
+[  498.776636]  ? __pfx_fput_close_sync+0x10/0x10
+[  498.777160]  __x64_sys_close+0x78/0xd0
+[  498.777411]  do_syscall_64+0x114/0x610
+[  498.777614]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  498.778210] RIP: 0033:0x489552
+[  498.778394] RSP: 002b:00007ffde5379378 EFLAGS: 00000246 ORIG_RAX: 0000000000000003
+[  498.778540] RAX: ffffffffffffffda RBX: 00007ffde53793f0 RCX: 0000000000489552
+[  498.778605] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000004
+[  498.778668] RBP: 00007ffde53793a0 R08: 0000000000000000 R09: 0000000000000000
+[  498.778976] R10: 0000000000000000 R11: 0000000000000246 R12: 431bde82d7b634db
+[  498.779052] R13: 00000000004ffb60 R14: 0000000000000003 R15: 0000000000000053
+[  498.779275]  </TASK>
+[  498.779436] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+[  498.780486] task:sbtest          state:S stack:30920 pid:693   tgid:687   ppid:108    task_flags:0x400040 flags:0x00080000
+[  498.780967] Call Trace:
+[  498.781042]  <TASK>
+[  498.781158]  __schedule+0xebf/0x3e20
+[  498.781297]  ? do_raw_spin_lock+0x128/0x260
+[  498.781517]  ? __pfx___schedule+0x10/0x10
+[  498.781626]  ? find_held_lock+0x2b/0x80
+[  498.781976]  ? lock_release+0xc6/0x2b0
+[  498.782155]  schedule+0xda/0x380
+[  498.782473]  sbpipe_read+0x2b2/0x650 [sbpipe]
+[  498.783036]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+[  498.783499]  ? __pfx_autoremove_wake_function+0x10/0x10
+[  498.784228]  ? selinux_file_permission+0x3c5/0x540
+[  498.784596]  vfs_read+0x16c/0xb70
+[  498.785051]  ? lock_acquire+0x194/0x300
+[  498.785333]  ? __pfx_vfs_read+0x10/0x10
+[  498.785492]  ? find_held_lock+0x2b/0x80
+[  498.785577]  ? __fget_files+0x1a7/0x2f0
+[  498.785934]  ? lock_release+0xc6/0x2b0
+[  498.786084]  ? __fget_files+0x1b1/0x2f0
+[  498.786250]  ksys_read+0x17c/0x1c0
+[  498.786351]  ? __pfx_ksys_read+0x10/0x10
+[  498.786460]  ? lock_release+0xc6/0x2b0
+[  498.786622]  do_syscall_64+0x114/0x610
+[  498.786856]  ? __switch_to_asm+0x33/0x70
+[  498.786981]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  498.787067] RIP: 0033:0x489552
+[  498.787146] RSP: 002b:00007f6aa3bdb188 EFLAGS: 00000246 ORIG_RAX: 0000000000000000
+[  498.787247] RAX: ffffffffffffffda RBX: 00007ffde5379400 RCX: 0000000000489552
+[  498.787301] RDX: 0000000000000020 RSI: 00007ffde5379440 RDI: 0000000000000003
+[  498.787352] RBP: 00007f6aa3bdb1b0 R08: 0000000000000000 R09: 0000000000000000
+[  498.787452] R10: 0000000000000000 R11: 0000000000000246 R12: 00007f6aa3bdb6c0
+[  498.787513] R13: 00007ffde53791f0 R14: 00007f6aa3bdbce4 R15: 00007ffde53792e7
+[  498.787854]  </TASK>
+[  498.787939] 
+               Showing all locks held in the system:
+[  498.788012] 1 lock held by khungtaskd/42:
+[  498.788071]  #0: ffffffff9d81d460 (rcu_read_lock){....}-{1:3}, at: debug_show_all_locks+0x3d/0x17f
+[  498.788352] 1 lock held by sbtest/687:
+[  498.788436]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+[  498.788946] 1 lock held by sbtest/693:
+[  498.789008]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+
+[  498.789349] =============================================
+
+[  519.250439] INFO: task sbtest:687 blocked for more than 163 seconds.
+[  519.252413]       Tainted: G           O        7.0.14-edu-dbg #2
+[  519.253127] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[  519.254388] task:sbtest          state:D stack:25896 pid:687   tgid:687   ppid:108    task_flags:0x400000 flags:0x00080000
+[  519.254612] Call Trace:
+[  519.254690]  <TASK>
+[  519.255069]  __schedule+0xebf/0x3e20
+[  519.255378]  ? __pfx___schedule+0x10/0x10
+[  519.255500]  ? find_held_lock+0x2b/0x80
+[  519.255623]  ? lock_release+0xc6/0x2b0
+[  519.255941]  schedule+0xda/0x380
+[  519.256063]  schedule_preempt_disabled+0x10/0x20
+[  519.256145]  __mutex_lock+0x1028/0x2540
+[  519.256275]  ? __file_has_perm+0x321/0x420
+[  519.256429]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  519.256526]  ? __pfx_anon_pipe_write+0x10/0x10
+[  519.256618]  ? __pfx___file_has_perm+0x10/0x10
+[  519.257092]  ? __pfx___mutex_lock+0x10/0x10
+[  519.257194]  ? selinux_file_permission+0x22f/0x540
+[  519.257501]  ? __pfx_locks_remove_file+0x10/0x10
+[  519.257903]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  519.258069]  sbpipe_release+0x3c/0x150 [sbpipe]
+[  519.258200]  __fput+0x36d/0xaa0
+[  519.258433]  fput_close_sync+0xe0/0x190
+[  519.258533]  ? __pfx_fput_close_sync+0x10/0x10
+[  519.258900]  __x64_sys_close+0x78/0xd0
+[  519.259044]  do_syscall_64+0x114/0x610
+[  519.259184]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  519.259282] RIP: 0033:0x489552
+[  519.259378] RSP: 002b:00007ffde5379378 EFLAGS: 00000246 ORIG_RAX: 0000000000000003
+[  519.259483] RAX: ffffffffffffffda RBX: 00007ffde53793f0 RCX: 0000000000489552
+[  519.259536] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000004
+[  519.259585] RBP: 00007ffde53793a0 R08: 0000000000000000 R09: 0000000000000000
+[  519.260163] R10: 0000000000000000 R11: 0000000000000246 R12: 431bde82d7b634db
+[  519.260261] R13: 00000000004ffb60 R14: 0000000000000003 R15: 0000000000000053
+[  519.260503]  </TASK>
+[  519.260624] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+[  519.262055] task:sbtest          state:S stack:30920 pid:693   tgid:687   ppid:108    task_flags:0x400040 flags:0x00080000
+[  519.262333] Call Trace:
+[  519.262419]  <TASK>
+[  519.262506]  __schedule+0xebf/0x3e20
+[  519.262631]  ? do_raw_spin_lock+0x128/0x260
+[  519.262931]  ? __pfx___schedule+0x10/0x10
+[  519.263054]  ? find_held_lock+0x2b/0x80
+[  519.263155]  ? lock_release+0xc6/0x2b0
+[  519.263293]  schedule+0xda/0x380
+[  519.263415]  sbpipe_read+0x2b2/0x650 [sbpipe]
+[  519.263649]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+[  519.264080]  ? __pfx_autoremove_wake_function+0x10/0x10
+[  519.264218]  ? selinux_file_permission+0x3c5/0x540
+[  519.264407]  vfs_read+0x16c/0xb70
+[  519.264529]  ? lock_acquire+0x194/0x300
+[  519.264635]  ? __pfx_vfs_read+0x10/0x10
+[  519.265012]  ? find_held_lock+0x2b/0x80
+[  519.265095]  ? __fget_files+0x1a7/0x2f0
+[  519.265183]  ? lock_release+0xc6/0x2b0
+[  519.265315]  ? __fget_files+0x1b1/0x2f0
+[  519.265477]  ksys_read+0x17c/0x1c0
+[  519.265561]  ? __pfx_ksys_read+0x10/0x10
+[  519.265660]  ? lock_release+0xc6/0x2b0
+[  519.265959]  do_syscall_64+0x114/0x610
+[  519.266049]  ? __switch_to_asm+0x33/0x70
+[  519.266151]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  519.266246] RIP: 0033:0x489552
+[  519.266335] RSP: 002b:00007f6aa3bdb188 EFLAGS: 00000246 ORIG_RAX: 0000000000000000
+[  519.266425] RAX: ffffffffffffffda RBX: 00007ffde5379400 RCX: 0000000000489552
+[  519.266473] RDX: 0000000000000020 RSI: 00007ffde5379440 RDI: 0000000000000003
+[  519.266520] RBP: 00007f6aa3bdb1b0 R08: 0000000000000000 R09: 0000000000000000
+[  519.266564] R10: 0000000000000000 R11: 0000000000000246 R12: 00007f6aa3bdb6c0
+[  519.266630] R13: 00007ffde53791f0 R14: 00007f6aa3bdbce4 R15: 00007ffde53792e7
+[  519.267067]  </TASK>
+[  519.267145] 
+               Showing all locks held in the system:
+[  519.267232] 1 lock held by khungtaskd/42:
+[  519.267303]  #0: ffffffff9d81d460 (rcu_read_lock){....}-{1:3}, at: debug_show_all_locks+0x3d/0x17f
+[  519.267617] 1 lock held by sbtest/687:
+[  519.267683]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+[  519.268449] 1 lock held by sbtest/693:
+[  519.268503]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+[  519.269122] 4 locks held by bash/1054:
+
+[  519.269234] =============================================
+
+[  539.733585] INFO: task sbtest:687 blocked for more than 184 seconds.
+[  539.734684]       Tainted: G           O        7.0.14-edu-dbg #2
+[  539.737266] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[  539.739055] task:sbtest          state:D stack:25896 pid:687   tgid:687   ppid:108    task_flags:0x400000 flags:0x00080000
+[  539.739267] Call Trace:
+[  539.739325]  <TASK>
+[  539.739423]  __schedule+0xebf/0x3e20
+[  539.739641]  ? __pfx___schedule+0x10/0x10
+[  539.740171]  ? find_held_lock+0x2b/0x80
+[  539.740398]  ? lock_release+0xc6/0x2b0
+[  539.740703]  schedule+0xda/0x380
+[  539.741240]  schedule_preempt_disabled+0x10/0x20
+[  539.741397]  __mutex_lock+0x1028/0x2540
+[  539.741502]  ? __file_has_perm+0x321/0x420
+[  539.741610]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  539.742056]  ? __pfx_anon_pipe_write+0x10/0x10
+[  539.742153]  ? __pfx___file_has_perm+0x10/0x10
+[  539.742306]  ? __pfx___mutex_lock+0x10/0x10
+[  539.742387]  ? selinux_file_permission+0x22f/0x540
+[  539.742584]  ? __pfx_locks_remove_file+0x10/0x10
+[  539.742866]  ? sbpipe_release+0x3c/0x150 [sbpipe]
+[  539.742973]  sbpipe_release+0x3c/0x150 [sbpipe]
+[  539.743081]  __fput+0x36d/0xaa0
+[  539.743268]  fput_close_sync+0xe0/0x190
+[  539.743381]  ? __pfx_fput_close_sync+0x10/0x10
+[  539.743524]  __x64_sys_close+0x78/0xd0
+[  539.743624]  do_syscall_64+0x114/0x610
+[  539.743881]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  539.743973] RIP: 0033:0x489552
+[  539.744050] RSP: 002b:00007ffde5379378 EFLAGS: 00000246 ORIG_RAX: 0000000000000003
+[  539.744151] RAX: ffffffffffffffda RBX: 00007ffde53793f0 RCX: 0000000000489552
+[  539.744216] RDX: 0000000000000000 RSI: 0000000000000000 RDI: 0000000000000004
+[  539.744262] RBP: 00007ffde53793a0 R08: 0000000000000000 R09: 0000000000000000
+[  539.744308] R10: 0000000000000000 R11: 0000000000000246 R12: 431bde82d7b634db
+[  539.744368] R13: 00000000004ffb60 R14: 0000000000000003 R15: 0000000000000053
+[  539.744532]  </TASK>
+[  539.745071] INFO: task sbtest:687 is blocked on a mutex likely owned by task sbtest:693.
+[  539.745716] task:sbtest          state:S stack:30920 pid:693   tgid:687   ppid:108    task_flags:0x400040 flags:0x00080000
+[  539.746075] Call Trace:
+[  539.746444]  <TASK>
+[  539.746634]  __schedule+0xebf/0x3e20
+[  539.747045]  ? do_raw_spin_lock+0x128/0x260
+[  539.747251]  ? __pfx___schedule+0x10/0x10
+[  539.747333]  ? find_held_lock+0x2b/0x80
+[  539.747457]  ? lock_release+0xc6/0x2b0
+[  539.747594]  schedule+0xda/0x380
+[  539.747974]  sbpipe_read+0x2b2/0x650 [sbpipe]
+[  539.748153]  ? __pfx_sbpipe_read+0x10/0x10 [sbpipe]
+[  539.748276]  ? __pfx_autoremove_wake_function+0x10/0x10
+[  539.748400]  ? selinux_file_permission+0x3c5/0x540
+[  539.748612]  vfs_read+0x16c/0xb70
+[  539.748984]  ? lock_acquire+0x194/0x300
+[  539.749086]  ? __pfx_vfs_read+0x10/0x10
+[  539.749157]  ? find_held_lock+0x2b/0x80
+[  539.749257]  ? __fget_files+0x1a7/0x2f0
+[  539.749359]  ? lock_release+0xc6/0x2b0
+[  539.749557]  ? __fget_files+0x1b1/0x2f0
+[  539.749883]  ksys_read+0x17c/0x1c0
+[  539.749984]  ? __pfx_ksys_read+0x10/0x10
+[  539.750054]  ? lock_release+0xc6/0x2b0
+[  539.750215]  do_syscall_64+0x114/0x610
+[  539.750293]  ? __switch_to_asm+0x33/0x70
+[  539.750411]  entry_SYSCALL_64_after_hwframe+0x76/0x7e
+[  539.750551] RIP: 0033:0x489552
+[  539.750897] RSP: 002b:00007f6aa3bdb188 EFLAGS: 00000246 ORIG_RAX: 0000000000000000
+[  539.751051] RAX: ffffffffffffffda RBX: 00007ffde5379400 RCX: 0000000000489552
+[  539.751104] RDX: 0000000000000020 RSI: 00007ffde5379440 RDI: 0000000000000003
+[  539.751152] RBP: 00007f6aa3bdb1b0 R08: 0000000000000000 R09: 0000000000000000
+[  539.751199] R10: 0000000000000000 R11: 0000000000000246 R12: 00007f6aa3bdb6c0
+[  539.751246] R13: 00007ffde53791f0 R14: 00007f6aa3bdbce4 R15: 00007ffde53792e7
+[  539.751424]  </TASK>
+[  539.751542] 
+               Showing all locks held in the system:
+[  539.751895] 1 lock held by khungtaskd/42:
+[  539.751984]  #0: ffffffff9d81d460 (rcu_read_lock){....}-{1:3}, at: debug_show_all_locks+0x3d/0x17f
+[  539.752273] 3 locks held by bash/108:
+[  539.752343] 1 lock held by sbtest/687:
+[  539.752388]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_release+0x3c/0x150 [sbpipe]
+[  539.753027] 1 lock held by sbtest/693:
+[  539.753081]  #0: ffffffffc0180220 (&dev->lock#2){+.+.}-{4:4}, at: sbpipe_read+0x10c/0x650 [sbpipe]
+
+[  539.753428] =============================================
+
+[ 1463.059315] sbpipe: unloaded
+[ 1500.941939] sbpipe: capacity=10 khong hop le (can 64..1048576)
+[ 1502.529490] sbpipe: bien the loi co y: SLEEP_LOCKED
+[ 1502.529887] sbpipe: loaded: major=248, 2 devices, capacity=128
+[ 1505.723921] sbpipe: unloaded
+[ 1506.847559] sbpipe: bien the loi co y: SLEEP_LOCKED
+[ 1506.848043] sbpipe: loaded: major=248, 2 devices, capacity=4096
+[ 1643.545515] sbpipe: unloaded

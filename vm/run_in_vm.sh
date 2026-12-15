@@ -26,7 +26,10 @@ mkdir -p "$ROOT/$LOG"
 echo "-k /mnt/$KO -o /mnt/$LOG $*" > "$ROOT/vm/run.args"
 
 INIT='mount -t proc proc /proc; mount -t 9p -o trans=virtio,version=9p2000.L,msize=262144 proj /mnt && exec /bin/bash /mnt/vm/guest_init.sh'
-APPEND="root=/dev/vda ro console=ttyS0 loglevel=4 panic=5 init=/bin/bash -- -c \"$INIT\""
+# no5lvl: voi -cpu max, kernel bat phan trang 5 muc va KASAN bao
+# "wild-memory-access" o mot ngat luc boot (truoc khi nap sbpipe), lam lockdep
+# tu tat. Tat phan trang 5 muc de lockdep con hoat dong suot qua trinh test.
+APPEND="root=/dev/vda ro console=ttyS0 loglevel=4 panic=5 no5lvl init=/bin/bash -- -c \"$INIT\""
 
 echo "QEMU: $SMP CPU, ${MEM} MB, kernel $KERNEL, module $KO"
 timeout -s KILL "$LIMIT" qemu-system-x86_64 \
