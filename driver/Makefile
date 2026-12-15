@@ -7,7 +7,7 @@
 
 obj-m := sbpipe.o
 
-KDIR ?= $(HOME)/kbuild/linux-5.15.163-dbg
+KDIR ?= $(HOME)/kbuild/linux-7.0.14-dbg
 BUG  ?=
 
 # Coi moi canh bao la loi: module phai bien dich sach.

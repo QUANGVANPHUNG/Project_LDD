@@ -20,3 +20,7 @@ tests/bin/
 logs/tmp/
 *.swp
 vm/run.args
+report/*.aux
+report/*.log
+report/*.toc
+report/*.out

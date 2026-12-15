@@ -61,8 +61,39 @@ check() {	# check "bieu thuc" "mo ta"
 	fi
 }
 
+dump_tasks() {	# in trang thai, wchan va kernel stack moi thread trong nhom tien trinh $1
+	local p t s f g
+	for p in /proc/[0-9]*; do
+		s=$(cat "$p/stat" 2> /dev/null) || continue
+		read -r -a f <<< "${s##*) }"
+		[ "${f[2]}" = "$1" ] || continue
+		for t in "$p"/task/*; do
+			s=$(cat "$t/stat" 2> /dev/null) || continue
+			read -r -a g <<< "${s##*) }"
+			echo "    pid ${p##*/} tid ${t##*/} ($(cat "$t/comm")) state=${g[0]} wchan=$(cat "$t/wchan")"
+			sed 's/^/      /' "$t/stack" 2> /dev/null
+		done
+	done
+}
+
+wait_limited() {	# wait_limited pid giay: cho toi da "giay"; qua han thi in stack roi kill ca nhom
+	local pid=$1 lim=$(($2 * 5)) i=0
+	while kill -0 "$pid" 2> /dev/null && [ $i -lt $lim ]; do
+		sleep 0.2
+		i=$((i + 1))
+	done
+	if kill -0 "$pid" 2> /dev/null; then
+		echo "  !! qua $2 s chua ket thuc (nghi bi treo). Trang thai cac thread:"
+		dump_tasks "$pid"
+		kill -9 -- -"$pid" 2> /dev/null
+		wait "$pid" 2> /dev/null
+		return 137
+	fi
+	wait "$pid"
+}
+
 run_tc() {	# run_tc ID "mo ta" lenh [tham so...]
-	local id=$1 desc=$2 n0 rc res bad
+	local id=$1 desc=$2 n0 rc res bad pid
 	shift 2
 	echo
 	echo "================ $id: $desc ================"
@@ -72,9 +103,11 @@ run_tc() {	# run_tc ID "mo ta" lenh [tham so...]
 		"$@"
 		rc=$?
 	else
-		timeout -s KILL "$TC_TIMEOUT" "$@"
+		# Nhom tien trinh rieng de kill duoc ca tien trinh con (TC10).
+		setsid "$@" &
+		pid=$!
+		wait_limited "$pid" "$TC_TIMEOUT"
 		rc=$?
-		[ $rc -eq 137 ] && echo "[$id] qua ${TC_TIMEOUT}s chua xong -> bi kill (nghi bi treo)"
 	fi
 	sleep 1
 	bad=$(dmesg | tail -n +$((n0 + 1)) | grep -E "$BAD")
@@ -170,14 +203,13 @@ tc14() {
 
 tc15() {
 	local p0 p1 r0 r1
-	"$BIN/sbstress" -d /dev/sbpipe0 -w 4 -r 4 -s 64 -t "$STRESS" > "$LOGDIR/stress-sbpipe0.log" 2>&1 &
+	setsid "$BIN/sbstress" -d /dev/sbpipe0 -w 4 -r 4 -s 64 -t "$STRESS" > "$LOGDIR/stress-sbpipe0.log" 2>&1 &
 	p0=$!
-	"$BIN/sbstress" -d /dev/sbpipe1 -w 4 -r 4 -s 16 -t "$STRESS" > "$LOGDIR/stress-sbpipe1.log" 2>&1 &
+	setsid "$BIN/sbstress" -d /dev/sbpipe1 -w 4 -r 4 -s 16 -t "$STRESS" > "$LOGDIR/stress-sbpipe1.log" 2>&1 &
 	p1=$!
-	( sleep $((STRESS + 60)); kill -9 $p0 $p1 2> /dev/null ) &
-	wait $p0
+	wait_limited $p0 $((STRESS + 60))
 	r0=$?
-	wait $p1
+	wait_limited $p1 30
 	r1=$?
 	sed 's/^/  [sbpipe0] /' "$LOGDIR/stress-sbpipe0.log"
 	sed 's/^/  [sbpipe1] /' "$LOGDIR/stress-sbpipe1.log"

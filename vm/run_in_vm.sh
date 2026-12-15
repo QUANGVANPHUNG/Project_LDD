@@ -1,5 +1,5 @@
 #!/bin/bash
-# run_in_vm.sh - khoi dong may ao QEMU x86-64 (4 CPU, kernel 5.15.163-edu-dbg),
+# run_in_vm.sh - khoi dong may ao QEMU x86-64 (4 CPU, kernel 7.0.14-edu-dbg),
 # chay toan bo bo test voi mot ban build cua module roi tat may ao.
 #
 #   ./vm/run_in_vm.sh <release|nolock|sleeplock|spinsleep> [tham so them cho run_tests.sh]
@@ -9,7 +9,7 @@
 # logs/<ban build>/ (test.log, dmesg.log, console.log, ...).
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-KERNEL=${KERNEL:-$HOME/kbuild/linux-5.15.163-dbg/arch/x86/boot/bzImage}
+KERNEL=${KERNEL:-$HOME/kbuild/linux-7.0.14-dbg/arch/x86/boot/bzImage}
 ROOTFS=${ROOTFS:-$HOME/rootfs.img}
 SMP=${SMP:-4}
 MEM=${MEM:-2048}

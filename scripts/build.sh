@@ -11,7 +11,7 @@
 #           tests/bin/sbtest, tests/bin/sbstress
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-KDIR=${KDIR:-$HOME/kbuild/linux-5.15.163-dbg}
+KDIR=${KDIR:-$HOME/kbuild/linux-7.0.14-dbg}
 LOG=$ROOT/logs/build.log
 mkdir -p "$ROOT/logs"
 
