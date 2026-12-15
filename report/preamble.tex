@@ -7,7 +7,7 @@
   \usepackage{fontspec}
 \fi
 \usepackage[vietnamese]{babel}
-\usepackage[a4paper,left=2.5cm,right=2cm,top=2.3cm,bottom=2.3cm]{geometry}
+\usepackage[a4paper,left=2.5cm,right=2cm,top=2cm,bottom=2cm]{geometry}
 \usepackage{graphicx}
 \usepackage[table]{xcolor}
 \usepackage{float}
@@ -31,8 +31,17 @@
   \renewcommand{\tablename}{Bảng}%
   \renewcommand{\refname}{Tài liệu tham khảo}%
 }
-\captionsetup{labelsep=colon,font=normalsize}
-\setlength{\parskip}{3pt}
+\captionsetup{labelsep=colon,font=small,skip=4pt}
+\setlength{\parskip}{2pt}
+\setlength{\emergencystretch}{3em}
+\tolerance=1500
+% bot khoang trong quanh tieu de muc
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}{-2.2ex \@plus -1ex \@minus -.2ex}{1.2ex \@plus .2ex}{\normalfont\Large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}{-1.8ex\@plus -1ex \@minus -.2ex}{0.8ex \@plus .2ex}{\normalfont\large\bfseries}}
+\makeatother
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
 
 % Muc co danh so La Ma nhu cac bao cao Lab
 \newcommand{\sect}[1]{\section*{#1}\addcontentsline{toc}{section}{#1}}
@@ -43,7 +52,8 @@
 
 \lstdefinestyle{ccode}{
   language=C,
-  basicstyle=\ttfamily\small,
+  basicstyle=\ttfamily\footnotesize,
+  columns=fullflexible, keepspaces=true,
   keywordstyle=\color{blue},
   directivestyle=\color{blue},
   stringstyle=\color{red},
@@ -57,7 +67,8 @@
 }
 \lstdefinestyle{shell}{
   language=bash,
-  basicstyle=\ttfamily\small,
+  basicstyle=\ttfamily\footnotesize,
+  columns=fullflexible, keepspaces=true,
   keywordstyle=\color{blue},
   stringstyle=\color{red},
   commentstyle=\color{codegray},
@@ -69,7 +80,7 @@
 }
 % Khung "terminal" cho dau ra chuong trinh
 \lstdefinestyle{term}{
-  basicstyle=\ttfamily\footnotesize\color{white},
+  basicstyle=\ttfamily\scriptsize\color{white},
   backgroundcolor=\color{termbg},
   frame=single, framerule=0pt, framesep=5pt,
   columns=fullflexible, keepspaces=true,

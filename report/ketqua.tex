@@ -7,12 +7,11 @@ Lần chạy cuối cùng của bản nộp (\texttt{./vm/run\_in\_vm.sh release
 \texttt{7.0.14-edu-dbg}, 4 CPU, đạt \textbf{19/19 test case}, script trả về 0.
 Log đầy đủ ở Phụ lục A, dmesg ở Phụ lục B.
 
-\begin{table}[H]
-\centering
-\small
-\begin{tabular}{|p{1.0cm}|p{1.1cm}|p{12.9cm}|}
+{\footnotesize
+\begin{longtable}{|p{0.9cm}|p{0.9cm}|>{\raggedright\arraybackslash}p{13.35cm}|}
 \hline
 \textbf{TC} & \textbf{KQ} & \textbf{Bằng chứng (trích từ \texttt{logs/release/test.log})} \\ \hline
+\endhead
 TC00 & PASS & \texttt{uname -r} = 7.0.14-edu-dbg, 4 CPU, dmesg lúc boot sạch, \texttt{debug\_locks = 1} \\ \hline
 TC01 & PASS & \texttt{crw-rw-rw- 248,0 /dev/sbpipe0}, \texttt{248,1 /dev/sbpipe1}; \texttt{/proc/devices}: \texttt{248 sbpipe}; capacity = 4096 \\ \hline
 TC02 & PASS & lseek SET/CUR/END, pread, pwrite đều \texttt{-1 ESPIPE} \\ \hline
@@ -30,42 +29,17 @@ TC13 & PASS & mỗi thiết bị giữ đúng 4096 byte của mình; reader sbpi
 TC14 & PASS & \texttt{rmmod: ERROR: Module sbpipe is in use}; sau khi đóng gỡ sạch, kmemleak 0; \texttt{capacity=10} bị từ chối; \texttt{capacity=128} đúng \\ \hline
 TC15 & PASS & sbpipe0: 806437 bản ghi 64 B, sbpipe1: 876168 bản ghi 16 B trong 60,5 s; mất = trùng = hỏng = sai thứ tự = 0 \\ \hline
 TC16 & PASS & 219796 bản ghi qua \texttt{O\_NONBLOCK}+\texttt{poll} trong 20,5 s, mọi bộ đếm lỗi = 0 \\ \hline
-TC17 & PASS & đủ tùy chọn debug; \texttt{debug\_locks = 1}; lockdep có \texttt{\&dev->lock}, \texttt{\&dev->readq}, \texttt{\&dev->writeq} \\ \hline
+TC17 & PASS & đủ tùy chọn debug; \texttt{debug\_locks = 1}; lockdep có \texttt{\&dev->lock}, \texttt{\&dev->readq}, \texttt{\&dev->writeq} \\* \hline
 TC18 & PASS & gỡ module sạch; 9 dòng dmesg trong lúc test, không dòng nào khớp mẫu lỗi \\ \hline
-\end{tabular}
 \caption{Kết quả bản nộp trên Linux 7.0.14}
-\end{table}
+\end{longtable}
+}
 
-Kết quả stress test và dmesg trong lúc chạy test:
-
-\begin{figure}[H]
-\begin{lstlisting}[style=term]
-  [sbpipe0] sbstress: dev=/dev/sbpipe0 writers=4 readers=4 record=64 byte time=60s mode=blocking
-  [sbpipe0]   ket qua: ghi 806437 ban ghi, doc 806437 ban ghi (51611968 byte) trong 60.5 s
-  [sbpipe0]   mat=0  doc_hai_lan=0  tron_lan(hong)=0  sai_thu_tu=0  doc_le_ban_ghi=0
-  [sbpipe0]   write_ngan=0  loi_write=0  loi_read=0  khong_ro_nguon=0
-  [sbpipe0]   => PASS
-  [sbpipe1] sbstress: dev=/dev/sbpipe1 writers=4 readers=4 record=16 byte time=60s mode=blocking
-  [sbpipe1]   ket qua: ghi 876168 ban ghi, doc 876168 ban ghi (14018688 byte) trong 60.5 s
-  [sbpipe1]   mat=0  doc_hai_lan=0  tron_lan(hong)=0  sai_thu_tu=0  doc_le_ban_ghi=0
-  [sbpipe1]   => PASS
-$ cat logs/release/dmesg.log
-[   97.538616] sbpipe: loading out-of-tree module taints kernel.
-[   97.696496] sbpipe: loaded: major=248, 2 devices, capacity=4096
-[  101.053678] stat (143) used greatest stack depth: 24768 bytes left
-[  194.008587] sbpipe: unloaded
-[  230.799197] sbpipe: capacity=10 khong hop le (can 64..1048576)
-[  232.504497] sbpipe: loaded: major=248, 2 devices, capacity=128
-[  235.525653] sbpipe: unloaded
-[  236.676105] sbpipe: loaded: major=248, 2 devices, capacity=4096
-[  342.857675] sbpipe: unloaded
-\end{lstlisting}
-\caption{TC15 và dmesg của lần chạy cuối}
-\end{figure}
-
-Dòng \texttt{loading out-of-tree module taints kernel} là thông báo bình thường
-khi nạp module ngoài cây nguồn, dòng \texttt{used greatest stack depth} là
-thông tin của \texttt{CONFIG\_DEBUG\_STACK\_USAGE}, không phải cảnh báo.
+Chi tiết hai stress test ở dòng 197--244 Phụ lục A. Trong lúc chạy test, dmesg chỉ có 9 dòng (Phụ lục B.1): các dòng nạp/gỡ module,
+dòng báo \texttt{capacity=10} không hợp lệ của TC14, dòng
+\texttt{loading out-of-tree module taints kernel} (thông báo bình thường khi nạp
+module ngoài cây nguồn) và một dòng \texttt{used greatest stack depth} của
+tùy chọn \texttt{DEBUG\_STACK\_USAGE}. Không có dòng nào là cảnh báo hay lỗi.
 
 \textbf{Các lần chạy thất bại trước đó.} Trước lần chạy cuối có hai lần bị FAIL:
 \begin{itemize}[itemsep=0pt]
@@ -93,8 +67,8 @@ Mỗi biến thể chạy toàn bộ bộ test trong một lần boot máy ảo 
 
 \begin{table}[H]
 \centering
-\small
-\begin{tabular}{|p{2.0cm}|p{4.2cm}|p{1.3cm}|p{7.5cm}|}
+\footnotesize
+\begin{tabular}{|p{1.85cm}|>{\raggedright\arraybackslash}p{4.5cm}|p{1.1cm}|>{\raggedright\arraybackslash}p{7.2cm}|}
 \hline
 \textbf{Biến thể} & \textbf{Lỗi} & \textbf{Kết quả} & \textbf{Test FAIL và bằng chứng} \\ \hline
 \texttt{nolock} & \texttt{sb\_lock}/\texttt{sb\_unlock} thành hàm rỗng trong read/write & 17/19 &
@@ -202,11 +176,12 @@ gian, có kernel stack), TC15 (sbstress báo luồng không kết thúc) và TC1
 \item Bài giảng LDD01--LDD05 và tài liệu thực hành Lab 1--Lab 5, môn Lập trình điều khiển thiết bị, Trường Đại học Công nghệ, 2026.
 \item Đề bài tập lớn cuối kỳ \texttt{LDD\_CuoiKy\_2026S1\_project.pdf}.
 \item Mã nguồn Linux 7.0.14: \texttt{include/linux/wait.h}, \texttt{fs/pipe.c} (cách pipe xử lý \texttt{PIPE\_BUF} và EOF), \texttt{lib/Kconfig.debug}.
-\item Linux kernel documentation: \textit{Runtime locking correctness validator} (\texttt{Documentation/locking/lockdep-design.rst}), \textit{The Kernel Address Sanitizer} (\texttt{Documentation/dev-tools/kasan.rst}).
+\item Linux kernel documentation: \textit{Runtime locking correctness validator} (\path{Documentation/locking/lockdep-design.rst}), \textit{The Kernel Address Sanitizer} (\path{Documentation/dev-tools/kasan.rst}).
 \item Linux man-pages: \texttt{pipe(7)}, \texttt{poll(2)}, \texttt{signal(7)} (mục \textit{Interruption of system calls and library functions by signal handlers}).
 \end{enumerate}
 
 % =====================================================================
+\ifdefined\NOAPPENDIX\expandafter\endinput\fi
 \newpage
 \sect{Phụ lục}
 
